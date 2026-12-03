@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rachunek zdrowia stada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;700&amp;family=IBM+Plex+Sans+Condensed:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Układ: karta księgowa stada. Jedna kolumna na telefonie, dwie na szerokim ekranie
+     (dane po lewej, wynik po prawej). Liczby w wąskim kroju, wyrównane do prawej.
+     Czerń i szarości; kolor tylko tam, gdzie wynik jest dodatni albo ujemny. */
+  --bg:#f3f3f0; --surface:#ffffff; --ink:#151515; --muted:#5b5e61; --rule:#d0d0cb; --soft:#e6e6e1;
+  --accent:#1f4e79; --accent-soft:rgba(31,78,121,.22);
+  --good:#2b6a3d; --bad:#9a2b2b;
+  --s1:#151515; --s2:#6f7275; --s3:#b3b5b2; --s4:#1f4e79;
+  --f-body:"Arimo",Arial,"Helvetica Neue",Helvetica,sans-serif;
+  --f-num:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#111213; --surface:#1b1d1e; --ink:#ededea; --muted:#a3a6a9; --rule:#383b3d; --soft:#2a2c2e;
+    --accent:#86b4e0; --accent-soft:rgba(134,180,224,.28);
+    --good:#86c597; --bad:#e69090;
+    --s1:#ededea; --s2:#9c9fa2; --s3:#5c5f62; --s4:#86b4e0;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111213; --surface:#1b1d1e; --ink:#ededea; --muted:#a3a6a9; --rule:#383b3d; --soft:#2a2c2e;
+  --accent:#86b4e0; --accent-soft:rgba(134,180,224,.28);
+  --good:#86c597; --bad:#e69090;
+  --s1:#ededea; --s2:#9c9fa2; --s3:#5c5f62; --s4:#86b4e0;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body)}
+[hidden]{display:none !important}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.brand{padding-top:22px;padding-bottom:14px}
+h1{font:600 30px/1.05 var(--f-num);letter-spacing:.02em;text-transform:uppercase;margin:0;text-wrap:balance}
+.brand p{margin:6px 0 0;color:var(--muted);font-size:14px}
+
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-top:2px solid var(--ink);border-bottom:1px solid var(--rule)}
+.tabgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 8px}
+.tabs button{appearance:none;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:9px 0 7px;min-height:54px;
+  font:500 15px var(--f-body);color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left}
+.tabs .no{font:600 12px var(--f-num);letter-spacing:.1em}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:700}
+
+section.panel{padding:4px 0 36px}
+h2{font:700 12.5px var(--f-body);letter-spacing:.1em;text-transform:uppercase;border-top:2px solid var(--ink);padding-top:10px;margin:26px 0 12px}
+h3{font:700 15px var(--f-body);margin:22px 0 8px}
+.lead{color:var(--muted);font-size:14.5px;margin:0 0 12px;max-width:62ch}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.cols{display:grid;gap:0 44px}
+@media (min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.col{min-width:0}
+
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+.field.wide{grid-column:1 / -1}
+.field label{font-size:13px;line-height:1.3;color:var(--muted);margin-bottom:4px}
+.inp{display:flex;align-items:center;background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:0 10px;min-height:46px}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.inp input{flex:1;min-width:0;width:100%;border:0;background:none;color:inherit;outline:none;
+  font:500 19px var(--f-num);font-variant-numeric:tabular-nums;text-align:right;padding:8px 6px 8px 0}
+.u{color:var(--muted);font-size:13px;white-space:nowrap}
+.txt,select,textarea{width:100%;min-height:46px;background:var(--surface);color:inherit;border:1px solid var(--rule);border-radius:4px;padding:8px 10px;font:16px var(--f-body)}
+textarea{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.txt:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:16px 0 10px;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--ink);flex:none}
+
+.note{border-left:3px solid var(--ink);background:var(--surface);padding:12px 14px;margin:16px 0 4px;font-size:14.5px}
+.note p{margin:0 0 8px}.note p:last-child{margin:0}
+.note.warn{border-left-color:var(--bad)}
+.ex{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.ex p{margin:0;flex:1 1 240px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;background:var(--ink);color:var(--bg);
+  border:1px solid var(--ink);border-radius:4px;font:700 15px var(--f-body);text-decoration:none;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink)}
+.btn.small{min-height:40px;font-size:14px;padding:0 14px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid var(--rule)}
+.row span{font-size:15px}
+.row strong{font:600 20px var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kicker{font-size:13px;color:var(--muted);margin:0}
+.big{font:600 clamp(40px,11vw,58px)/1 var(--f-num);font-variant-numeric:tabular-nums;margin:4px 0 6px}
+.good{color:var(--good)}.bad{color:var(--bad)}
+
+.stack{display:flex;height:20px;margin:12px 0 6px;background:var(--soft)}
+.stack i{display:block;height:100%}
+.legend{list-style:none;margin:0;padding:0}
+.legend li{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.legend i{width:12px;height:12px;display:block;align-self:center}
+.legend b{font:600 17px var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend em{font-style:normal;color:var(--muted);font-size:13px;min-width:38px;text-align:right}
+
+.val{padding:10px 0 12px;border-bottom:1px solid var(--rule)}
+.val-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.val-h span{font-size:15px}
+.val-h strong{font:600 24px var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:6px;background:var(--soft);margin-top:7px}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar i.neg{background:var(--bad)}
+
+table.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp th,.cmp td{padding:8px 0 8px 12px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums}
+.cmp th{font-size:12.5px;font-weight:400;color:var(--muted)}
+.cmp th:first-child,.cmp td:first-child{text-align:left;padding-left:0}
+.cmp td:not(:first-child){font:600 17px var(--f-num);white-space:nowrap}
+
+.stepper{display:flex;gap:6px}
+.stepper .inp{flex:1;min-width:0}
+.sb{flex:none;width:46px;min-height:46px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:4px;font:600 22px/1 var(--f-num);cursor:pointer}
+.sb:active{background:var(--soft)}
+
+details{border-bottom:1px solid var(--rule)}
+details summary{cursor:pointer;padding:12px 0;font-weight:700;font-size:15px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+details summary::-webkit-details-marker{display:none}
+details summary{list-style:none}
+details summary::after{content:"+";font:600 20px/1 var(--f-num);color:var(--muted);flex:none;order:3}
+details[open] summary::after{content:"\2212"}
+details summary span,details summary{min-width:0}
+details summary small{margin-left:auto;font-weight:400;color:var(--muted);font-size:13px;text-align:right}
+details .in{padding:0 0 14px}
+
+.trow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.del{grid-column:1 / -1;justify-self:end;background:none;border:0;color:var(--muted);font:14px var(--f-body);text-decoration:underline;cursor:pointer;min-height:36px;padding:0 4px}
+
+ul.cl{list-style:none;margin:0;padding:0}
+.ci{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid var(--rule)}
+.ci p{margin:0;font-size:15px;max-width:62ch}
+@media (min-width:640px){.ci{flex-direction:row;justify-content:space-between;align-items:center;gap:20px}}
+.seg{display:inline-flex;flex:none;border:1px solid var(--rule);border-radius:4px;overflow:hidden;align-self:flex-start}
+.seg button{min-height:40px;padding:0 12px;background:var(--surface);border:0;color:var(--muted);font:500 14px var(--f-body);cursor:pointer;white-space:nowrap}
+.seg button + button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed="true"]{color:var(--bg);font-weight:700}
+.seg button[aria-pressed="true"][data-set="ok"]{background:var(--good)}
+.seg button[aria-pressed="true"][data-set="fix"]{background:var(--bad)}
+.seg button[aria-pressed="true"][data-act="pick"],.seg button[aria-pressed="true"][data-act="stage"]{background:var(--ink)}
+.seg.stage{display:flex;width:100%;margin-bottom:4px}
+.seg.stage button{flex:1 1 0;min-height:46px;padding:0 6px;white-space:normal;line-height:1.2}
+#b-fields h2:first-child{margin-top:22px}
+.sig{color:var(--ink);font-size:14px}
+#calc-in p,#limits li{font-size:14px;margin:0 0 8px;max-width:70ch}
+#evid{font-size:14px}
+
+footer{padding:8px 16px 48px;color:var(--muted);font-size:13.5px}
+footer ul{padding-left:18px;margin:8px 0}
+footer li{margin-bottom:6px;max-width:70ch}
+@media (prefers-reduced-motion: no-preference){.bar i,.stack i{transition:width .25s ease}}
+</style>
+</head>
+<body>
+<header class="wrap brand">
+  <h1>Rachunek zdrowia stada</h1>
+  <p>Lochy, odchów warchlaków i tucz. Liczone na danych jednego gospodarstwa.</p>
+</header>
+<nav class="tabs" aria-label="Kroki">
+  <div class="wrap tabgrid" role="tablist">
+    <button type="button" role="tab" id="t-stado" data-act="tab" data-tab="stado" aria-selected="true"><span class="no">1</span>Stado</button>
+    <button type="button" role="tab" id="t-zmiana" data-act="tab" data-tab="zmiana" aria-selected="false"><span class="no">2</span>Zmiana</button>
+    <button type="button" role="tab" id="t-sygnal" data-act="tab" data-tab="sygnal" aria-selected="false"><span class="no">3</span>Sygnał</button>
+    <button type="button" role="tab" id="t-plan" data-act="tab" data-tab="plan" aria-selected="false"><span class="no">4</span>Plan</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section class="panel" id="p-stado" role="tabpanel" aria-labelledby="t-stado">
+  <div class="note ex" id="ex-banner" hidden>
+    <p><strong>Dane przykładowe.</strong> To nie są notowania rynkowe. Zmień dowolne pole albo zacznij od pustego formularza.</p>
+    <div class="actions" style="margin:0"><button type="button" class="btn ghost small" data-act="clear">Wyczyść formularz</button><button type="button" class="btn ghost small" data-act="mine">To już moje dane</button></div>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <h2>Etap produkcji</h2>
+      <div class="seg stage" role="group" aria-label="Etap produkcji">
+        <button type="button" data-act="stage" data-stage="lochy" aria-pressed="false">Lochy</button>
+        <button type="button" data-act="stage" data-stage="odchow" aria-pressed="false">Odchów warchlaków</button>
+        <button type="button" data-act="stage" data-stage="tucz" aria-pressed="true">Tucz</button>
+      </div>
+      <div id="b-fields"></div>
+    </div>
+    <div class="col">
+      <div class="note warn" id="b-msg" hidden></div>
+      <div class="note warn" id="b-warn" hidden></div>
+      <div id="b-out">
+        <h2>Stan dzisiejszy: <span id="stage-name"></span></h2>
+        <div id="today"></div>
+        <p class="hint" id="today-hint"></p>
+        <h3 id="segs-title"></h3>
+        <div class="stack" id="stack" role="img" aria-label="Struktura kosztów"></div>
+        <ul class="legend" id="legend"></ul>
+        <p class="hint" id="stack-note"></p>
+        <h2>Ile jest warte w tym stadzie</h2>
+        <p class="lead">Roczna wartość niewielkiej poprawy jednego wskaźnika, gdy pozostałe się nie zmieniają.</p>
+        <div id="vals"></div>
+        <p class="hint" id="vals-note"></p>
+        <details id="calc"><summary>Pokaż rachunek</summary><div class="in" id="calc-in"></div></details>
+        <div class="actions"><a class="btn" href="#zmiana">Policz planowaną zmianę</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p-zmiana" role="tabpanel" aria-labelledby="t-zmiana" hidden>
+  <div class="cols">
+    <div class="col">
+      <h2>Planowana zmiana</h2>
+      <div id="c-fields"></div>
+      <div class="note" id="evid"></div>
+      <details id="lung">
+        <summary>Mam wyniki oceny płuc z rzeźni</summary>
+        <div class="in">
+          <p class="lead">Średni odsetek tkanki płucnej zmienionej zapalnie, dziś i po zmianie.</p>
+          <div class="fields">
+            <div class="field"><label for="c-lf">Dziś</label><div class="inp"><input id="c-lf" data-bind="st.tucz.change.lungFrom" inputmode="decimal" autocomplete="off"><span class="u">%</span></div></div>
+            <div class="field"><label for="c-lt">Cel</label><div class="inp"><input id="c-lt" data-bind="st.tucz.change.lungTo" inputmode="decimal" autocomplete="off"><span class="u">%</span></div></div>
+          </div>
+          <p class="hint" id="lung-out"></p>
+          <div class="actions"><button type="button" class="btn ghost small" data-act="lung">Wstaw do przyrostu dziennego</button></div>
+        </div>
+      </details>
+    </div>
+    <div class="col">
+      <div class="note warn" id="c-msg" hidden><p><strong>Najpierw uzupełnij dane</strong> w kroku 1.</p></div>
+      <div id="c-out">
+        <h2>Wynik</h2>
+        <p class="kicker" id="c-kicker">Wynik netto rocznie</p>
+        <p class="big" id="c-net"></p>
+        <div class="row"><span>Korzyść przed kosztem zmiany</span><strong id="c-gross"></strong></div>
+        <div class="row"><span>Koszt zmiany rocznie</span><strong id="c-costy"></strong></div>
+        <div class="row" id="c-roi-row"><span>Z każdej wydanej złotówki wraca</span><strong id="c-roi"></strong></div>
+        <div class="row" id="c-pay-row"><span>Zwrot inwestycji jednorazowej</span><strong id="c-pay"></strong></div>
+        <h3>Odporność wyniku</h3>
+        <p class="lead" id="rob-lead"></p>
+        <div id="rob"></div>
+        <h3>Stan dzisiejszy i po zmianie</h3>
+        <table class="cmp">
+          <thead><tr><th scope="col">Wskaźnik</th><th scope="col">Dziś</th><th scope="col">Po zmianie</th></tr></thead>
+          <tbody id="cmp"></tbody>
+        </table>
+        <h3>Skąd bierze się korzyść</h3>
+        <div id="contrib"></div>
+        <h2>Próg opłacalności</h2>
+        <p class="lead" id="be-lead"></p>
+        <div id="be"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p-sygnal" role="tabpanel" aria-labelledby="t-sygnal" hidden>
+  <div class="cols">
+    <div class="col">
+      <h2>Leczenie w jednej partii</h2>
+      <p class="lead">Każde leczenie grupowe pokazuje miejsce, w którym wcześniej zawiodła profilaktyka. Wpisz leczenia z jednej partii, żeby zobaczyć, gdzie go szukać.</p>
+      <div class="fields">
+        <div class="field wide"><label for="s-name">Partia</label><input class="txt" id="s-name" data-bind="batch.name" autocomplete="off" placeholder="np. tucz, wstawienie wrześniowe"></div>
+        <div class="field"><label for="s-n">Zwierząt w partii</label><div class="inp"><input id="s-n" data-bind="batch.n" inputmode="numeric" autocomplete="off"><span class="u">szt.</span></div></div>
+        <div class="field"><label for="s-days">Długość okresu</label><div class="inp"><input id="s-days" data-bind="batch.days" inputmode="numeric" autocomplete="off"><span class="u">dni</span></div></div>
+      </div>
+      <h3>Leczenia</h3>
+      <p class="lead">Grupowo oznacza podanie leku całej grupie w wodzie lub paszy.</p>
+      <div id="rows"></div>
+      <div class="actions"><button type="button" class="btn ghost small" data-act="add-row">Dodaj leczenie</button></div>
+    </div>
+    <div class="col">
+      <div class="note warn" id="s-msg" hidden></div>
+      <div id="s-out">
+        <h2>Sygnał</h2>
+        <p class="kicker">Dni pod leczeniem</p>
+        <p class="big" id="s-pct"></p>
+        <div class="row"><span>Zwierzęciodni leczenia</span><strong id="s-ad"></strong></div>
+        <div class="row"><span>W tym leczenie grupowe</span><strong id="s-group"></strong></div>
+        <h3>Powody leczenia</h3>
+        <div id="s-by"></div>
+        <p class="hint" id="s-note"></p>
+        <h3>Kiedy zaczynano leczenie</h3>
+        <div id="s-weeks"></div>
+        <p class="hint" id="s-week-note"></p>
+        <p class="hint">Dla porównania: w europejskim badaniu 68 ferm o cyklu zamkniętym świnie były pod leczeniem przez 25% życia przed zmianami w profilaktyce i przez 16% po nich (mediana, od urodzenia do uboju). Tamten wskaźnik liczono dawkami standardowymi, więc porównanie jest orientacyjne.</p>
+      </div>
+      <h2>Co sprawdzić najpierw</h2>
+      <div id="sig-checks"></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+  <div class="cols">
+    <div class="col">
+      <h2>Bioasekuracja</h2>
+      <p class="lead">Bioasekurację najlepiej ocenia bezpłatna ankieta <a href="https://biocheckgent.com/en">Biocheck.UGent</a>, około 20 minut. Ta aplikacja jej nie powtarza. Wpisz tu jej wynik.</p>
+      <div class="fields">
+        <div class="field"><label for="bio-ext">Bioasekuracja zewnętrzna</label><div class="inp"><input id="bio-ext" data-bind="bio.ext" inputmode="numeric" autocomplete="off"><span class="u">%</span></div></div>
+        <div class="field"><label for="bio-int">Bioasekuracja wewnętrzna</label><div class="inp"><input id="bio-int" data-bind="bio.int" inputmode="numeric" autocomplete="off"><span class="u">%</span></div></div>
+      </div>
+      <p class="hint" id="bio-note"></p>
+      <h2>Poza ankietą bioasekuracji</h2>
+      <p class="lead">Lista uzupełnia ankietę o zarządzanie siarą i odsadzeniem, mikroklimat, szczepienia, diagnostykę i sposób leczenia. Punkty zaznaczone w kroku 3 też trafiają do planu.</p>
+      <div id="areas"></div>
+    </div>
+    <div class="col">
+      <h2>Zmiany na najbliższy cykl</h2>
+      <p class="lead">Wybierz dwie lub trzy z punktów do poprawy. Mniej zmian naraz łatwiej wdrożyć i zmierzyć.</p>
+      <ul class="cl" id="picks"></ul>
+      <p class="hint" id="picks-note"></p>
+      <h2>Punkt wyjścia</h2>
+      <p class="lead">Zapisz dzisiejsze wskaźniki. Po jednym lub dwóch cyklach wpisz nowe dane w kroku 1 i porównaj.</p>
+      <div id="snap"></div>
+      <div class="actions"><button type="button" class="btn ghost small" data-act="snap">Zapisz dzisiejsze wskaźniki</button><button type="button" class="del" data-act="snap-del" id="snap-del" hidden>Usuń zapisany punkt wyjścia</button></div>
+      <h2>Podsumowanie do przekazania</h2>
+      <div class="fields">
+        <div class="field wide"><label for="f-farm">Gospodarstwo</label><input class="txt" id="f-farm" data-bind="farm" autocomplete="off" placeholder="nazwa lub numer stada"></div>
+        <div class="field wide"><label for="sum">Tekst dla hodowcy, lekarza weterynarii i doradcy</label><textarea id="sum" rows="18" readonly></textarea></div>
+      </div>
+      <div class="actions"><button type="button" class="btn" data-act="copy">Kopiuj podsumowanie</button><span class="hint" id="copy-msg" role="status"></span></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <details id="assump">
+    <summary>Założenia i źródła</summary>
+    <div class="in">
+      <div class="fields">
+        <div class="field"><label for="a-k">Udział paszy i dni tuczu zużytych przez padłą sztukę</label><div class="inp"><input id="a-k" data-bind="assump.k" inputmode="decimal" autocomplete="off"><span class="u">%</span></div></div>
+        <div class="field"><label for="a-fm">Pasza bytowa na każdy dzień tuczu</label><div class="inp"><input id="a-fm" data-bind="assump.fm" inputmode="decimal" autocomplete="off"><span class="u">kg/dzień</span></div></div>
+        <div class="field"><label for="a-lung">Utrata przyrostu na 1% zmienionych płuc</label><div class="inp"><input id="a-lung" data-bind="assump.lung" inputmode="decimal" autocomplete="off"><span class="u">g/dzień</span></div></div>
+      </div>
+      <ul>
+        <li>Lochy: liczba prosiąt odsadzonych od lochy rocznie to żywo urodzone w miocie razy mioty w roku razy odsetek prosiąt, które przeżyły do odsadzenia. Rachunek nie dolicza dodatkowej paszy lochy przy większej liczbie miotów.</li>
+        <li>Nadwyżka to sprzedaż minus zwierzę na wejściu, pasza, leki i koszty dzienne. Kosztów stałych rachunek nie obejmuje. Nie zmieniają one różnicy między stanem dzisiejszym a stanem po zmianie.</li>
+        <li>Zużycie paszy wpisuje się tak, jak liczy je gospodarstwo: cała pasza podzielona przez przyrost sprzedanych tuczników. Rachunek przyjmuje, że padła sztuka zużyła podaną wyżej część paszy i dni tuczu.</li>
+        <li>Tucz i odchów warchlaków liczone są tym samym rachunkiem. Krótszy okres oszczędza paszę bytową. Puste pole oznacza wartość wyliczoną z potrzeb bytowych według NRC 2012 (197 kcal energii metabolicznej na kg masy ciała do potęgi 0,60) dla paszy 13 MJ EM/kg. <a href="https://koreascience.kr/article/JAKO201634347320409.pdf">Źródło wzoru</a>.</li>
+        <li>Płuca: średnio 37 g niższego przyrostu dziennego na każde 10% tkanki zmienionej zapalnie (Straw i in. 1989, przegląd badań). Wynik orientacyjny. <a href="https://sanweb.lib.msu.edu/DMC/Ag.%20Ext.%202007-Chelsie/PDF/e1125-2002.pdf">Źródło</a>.</li>
+        <li>Dni pod leczeniem to zwierzęciodni leczenia podzielone przez zwierzęciodni w partii. Wartości porównawcze: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7050127">Raasch i in. 2020</a>.</li>
+      </ul>
+    </div>
+  </details>
+  <details id="data">
+    <summary>Zapis i wczytanie danych</summary>
+    <div class="in">
+      <p>Wpisane dane są pamiętane w tej przeglądarce, ale znikną po jej wyczyszczeniu i nie przechodzą na inne urządzenie. Żeby je zachować albo przekazać, zapisz je i wczytaj później.</p>
+      <div class="actions" style="margin-top:8px"><button type="button" class="btn ghost small" data-act="export" id="export-btn">Zapisz dane do pliku</button></div>
+      <div class="fields" style="margin-top:14px">
+        <div class="field wide"><label for="io-file">Wczytaj dane z pliku</label><input class="txt" type="file" id="io-file" accept=".json,application/json,text/plain"></div>
+        <div class="field wide"><label for="io">Albo wklej tu zapisane dane</label><textarea id="io" rows="3" autocomplete="off" spellcheck="false"></textarea></div>
+      </div>
+      <div class="actions" style="margin-top:10px"><button type="button" class="btn ghost small" data-act="import">Wczytaj wklejone dane</button><span class="hint" id="io-msg" role="status"></span></div>
+    </div>
+  </details>
+  <details id="limits">
+    <summary>Czego ten rachunek nie obejmuje</summary>
+    <div class="in">
+      <ul>
+        <li>Nie przewiduje efektu zmiany. Spodziewany efekt wpisuje użytkownik, a wyniki badań podane w kroku 2 są średnimi z wielu stad.</li>
+        <li>Nie obejmuje kosztów stałych, pracy własnej, remontu stada loch ani zmian jakości tuszy.</li>
+        <li>Tucz i odchów liczone są z jedną średnią ceną paszy i stałym przyrostem w całym okresie.</li>
+        <li>Nie został sprawdzony na danych rzeczywistych gospodarstw. Wynik warto porównać z własną księgowością stada.</li>
+      </ul>
+    </div>
+  </details>
+  <p>Narzędzie pomocnicze. Rozpoznanie i decyzja o leczeniu należą do lekarza weterynarii. Wersja 1.1, grudzień 2026.</p>
+  <p class="sig">Opracowanie: Maciej Kochanowski, Dział Bakteriologii i Chorób Bakteryjnych Zwierząt, Państwowy Instytut Weterynaryjny – Państwowy Instytut Badawczy w Puławach.</p>
+  <div class="actions"><button type="button" class="btn ghost small" data-act="example">Wczytaj dane przykładowe</button><button type="button" class="btn ghost small" data-act="clear">Wyczyść wszystko</button></div>
+</footer>
+
+<script>/*MODEL*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

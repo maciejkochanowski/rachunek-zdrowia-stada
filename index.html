@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rachunek zdrowia stada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;700&amp;family=IBM+Plex+Sans+Condensed:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Układ: karta księgowa stada. Jedna kolumna na telefonie, dwie na szerokim ekranie
+     (dane po lewej, wynik po prawej). Liczby w wąskim kroju, wyrównane do prawej.
+     Czerń i szarości; kolor tylko tam, gdzie wynik jest dodatni albo ujemny. */
+  --bg:#f3f3f0; --surface:#ffffff; --ink:#151515; --muted:#5b5e61; --rule:#d0d0cb; --soft:#e6e6e1;
+  --accent:#1f4e79; --accent-soft:rgba(31,78,121,.22);
+  --good:#2b6a3d; --bad:#9a2b2b;
+  --s1:#151515; --s2:#6f7275; --s3:#b3b5b2; --s4:#1f4e79;
+  --f-body:"Arimo",Arial,"Helvetica Neue",Helvetica,sans-serif;
+  --f-num:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#111213; --surface:#1b1d1e; --ink:#ededea; --muted:#a3a6a9; --rule:#383b3d; --soft:#2a2c2e;
+    --accent:#86b4e0; --accent-soft:rgba(134,180,224,.28);
+    --good:#86c597; --bad:#e69090;
+    --s1:#ededea; --s2:#9c9fa2; --s3:#5c5f62; --s4:#86b4e0;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111213; --surface:#1b1d1e; --ink:#ededea; --muted:#a3a6a9; --rule:#383b3d; --soft:#2a2c2e;
+  --accent:#86b4e0; --accent-soft:rgba(134,180,224,.28);
+  --good:#86c597; --bad:#e69090;
+  --s1:#ededea; --s2:#9c9fa2; --s3:#5c5f62; --s4:#86b4e0;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body)}
+[hidden]{display:none !important}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.brand{padding-top:22px;padding-bottom:14px}
+h1{font:600 30px/1.05 var(--f-num);letter-spacing:.02em;text-transform:uppercase;margin:0;text-wrap:balance}
+.brand p{margin:6px 0 0;color:var(--muted);font-size:14px}
+
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-top:2px solid var(--ink);border-bottom:1px solid var(--rule)}
+.tabgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 8px}
+.tabs button{appearance:none;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:9px 0 7px;min-height:54px;
+  font:500 15px var(--f-body);color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left}
+.tabs .no{font:600 12px var(--f-num);letter-spacing:.1em}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:700}
+
+section.panel{padding:4px 0 36px}
+h2{font:700 12.5px var(--f-body);letter-spacing:.1em;text-transform:uppercase;border-top:2px solid var(--ink);padding-top:10px;margin:26px 0 12px}
+h3{font:700 15px var(--f-body);margin:22px 0 8px}
+.lead{color:var(--muted);font-size:14.5px;margin:0 0 12px;max-width:62ch}
+.hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+.cols{display:grid;gap:0 44px}
+@media (min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.col{min-width:0}
+
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+.field.wide{grid-column:1 / -1}
+.field label{font-size:13px;line-height:1.3;color:var(--muted);margin-bottom:4px}
+.inp{display:flex;align-items:center;background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:0 10px;min-height:46px}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.inp input{flex:1;min-width:0;width:100%;border:0;background:none;color:inherit;outline:none;
+  font:500 19px var(--f-num);font-variant-numeric:tabular-nums;text-align:right;padding:8px 6px 8px 0}
+.u{color:var(--muted);font-size:13px;white-space:nowrap}
+.txt,select,textarea{width:100%;min-height:46px;background:var(--surface);color:inherit;border:1px solid var(--rule);border-radius:4px;padding:8px 10px;font:16px var(--f-body)}
+textarea{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.txt:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:16px 0 10px;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--ink);flex:none}
+
+.note{border-left:3px solid var(--ink);background:var(--surface);padding:12px 14px;margin:16px 0 4px;font-size:14.5px}
+.note p{margin:0 0 8px}.note p:last-child{margin:0}
+.note.warn{border-left-color:var(--bad)}
+.ex{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.ex p{margin:0;flex:1 1 240px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;background:var(--ink);color:var(--bg);
+  border:1px solid var(--ink);border-radius:4px;font:700 15px var(--f-body);text-decoration:none;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink)}
+.btn.small{min-height:40px;font-size:14px;padding:0 14px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid var(--rule)}
+.row span{font-size:15px}
+.row strong{font:600 20px var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kicker{font-size:13px;color:var(--muted);margin:0}
+.big{font:600 clamp(40px,11vw,58px)/1 var(--f-num);font-variant-numeric:tabular-nums;margin:4px 0 6px}
+.good{color:var(--good)}.bad{color:var(--bad)}
+
+.stack{display:flex;height:20px;margin:12px 0 6px;background:var(--soft)}
+.stack i{display:block;height:100%}
+.legend{list-style:none;margin:0;padding:0}
+.legend li{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.legend i{width:12px;height:12px;display:block;align-self:center}
+.legend b{font:600 17px var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend em{font-style:normal;color:var(--muted);font-size:13px;min-width:38px;text-align:right}
+
+.val{padding:10px 0 12px;border-bottom:1px solid var(--rule)}
+.val-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.val-h span{font-size:15px}
+.val-h strong{font:600 24px var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:6px;background:var(--soft);margin-top:7px}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar i.neg{background:var(--bad)}
+
+table.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp th,.cmp td{padding:8px 0 8px 12px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums}
+.cmp th{font-size:12.5px;font-weight:400;color:var(--muted)}
+.cmp th:first-child,.cmp td:first-child{text-align:left;padding-left:0}
+.cmp td:not(:first-child){font:600 17px var(--f-num);white-space:nowrap}
+
+.stepper{display:flex;gap:6px}
+.stepper .inp{flex:1;min-width:0}
+.sb{flex:none;width:46px;min-height:46px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:4px;font:600 22px/1 var(--f-num);cursor:pointer}
+.sb:active{background:var(--soft)}
+
+details{border-bottom:1px solid var(--rule)}
+details summary{cursor:pointer;padding:12px 0;font-weight:700;font-size:15px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+details summary::-webkit-details-marker{display:none}
+details summary{list-style:none}
+details summary::after{content:"+";font:600 20px/1 var(--f-num);color:var(--muted);flex:none;order:3}
+details[open] summary::after{content:"\2212"}
+details summary span,details summary{min-width:0}
+details summary small{margin-left:auto;font-weight:400;color:var(--muted);font-size:13px;text-align:right}
+details .in{padding:0 0 14px}
+
+.trow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.del{grid-column:1 / -1;justify-self:end;background:none;border:0;color:var(--muted);font:14px var(--f-body);text-decoration:underline;cursor:pointer;min-height:36px;padding:0 4px}
+
+ul.cl{list-style:none;margin:0;padding:0}
+.ci{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid var(--rule)}
+.ci p{margin:0;font-size:15px;max-width:62ch}
+@media (min-width:640px){.ci{flex-direction:row;justify-content:space-between;align-items:center;gap:20px}}
+.seg{display:inline-flex;flex:none;border:1px solid var(--rule);border-radius:4px;overflow:hidden;align-self:flex-start}
+.seg button{min-height:40px;padding:0 12px;background:var(--surface);border:0;color:var(--muted);font:500 14px var(--f-body);cursor:pointer;white-space:nowrap}
+.seg button + button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed="true"]{color:var(--bg);font-weight:700}
+.seg button[aria-pressed="true"][data-set="ok"]{background:var(--good)}
+.seg button[aria-pressed="true"][data-set="fix"]{background:var(--bad)}
+.seg button[aria-pressed="true"][data-act="pick"],.seg button[aria-pressed="true"][data-act="stage"]{background:var(--ink)}
+.seg.stage{display:flex;width:100%;margin-bottom:4px}
+.seg.stage button{flex:1 1 0;min-height:46px;padding:0 6px;white-space:normal;line-height:1.2}
+#b-fields h2:first-child{margin-top:22px}
+.sig{color:var(--ink);font-size:14px}
+#calc-in p,#limits li{font-size:14px;margin:0 0 8px;max-width:70ch}
+#evid{font-size:14px}
+
+footer{padding:8px 16px 48px;color:var(--muted);font-size:13.5px}
+footer ul{padding-left:18px;margin:8px 0}
+footer li{margin-bottom:6px;max-width:70ch}
+@media (prefers-reduced-motion: no-preference){.bar i,.stack i{transition:width .25s ease}}
+</style>
+</head>
+<body>
+<header class="wrap brand">
+  <h1>Rachunek zdrowia stada</h1>
+  <p>Lochy, odchów warchlaków i tucz. Liczone na danych jednego gospodarstwa.</p>
+</header>
+<nav class="tabs" aria-label="Kroki">
+  <div class="wrap tabgrid" role="tablist">
+    <button type="button" role="tab" id="t-stado" data-act="tab" data-tab="stado" aria-selected="true"><span class="no">1</span>Stado</button>
+    <button type="button" role="tab" id="t-zmiana" data-act="tab" data-tab="zmiana" aria-selected="false"><span class="no">2</span>Zmiana</button>
+    <button type="button" role="tab" id="t-sygnal" data-act="tab" data-tab="sygnal" aria-selected="false"><span class="no">3</span>Sygnał</button>
+    <button type="button" role="tab" id="t-plan" data-act="tab" data-tab="plan" aria-selected="false"><span class="no">4</span>Plan</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section class="panel" id="p-stado" role="tabpanel" aria-labelledby="t-stado">
+  <div class="note ex" id="ex-banner" hidden>
+    <p><strong>Dane przykładowe.</strong> To nie są notowania rynkowe. Zmień dowolne pole albo zacznij od pustego formularza.</p>
+    <div class="actions" style="margin:0"><button type="button" class="btn ghost small" data-act="clear">Wyczyść formularz</button><button type="button" class="btn ghost small" data-act="mine">To już moje dane</button></div>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <h2>Etap produkcji</h2>
+      <div class="seg stage" role="group" aria-label="Etap produkcji">
+        <button type="button" data-act="stage" data-stage="lochy" aria-pressed="false">Lochy</button>
+        <button type="button" data-act="stage" data-stage="odchow" aria-pressed="false">Odchów warchlaków</button>
+        <button type="button" data-act="stage" data-stage="tucz" aria-pressed="true">Tucz</button>
+      </div>
+      <div id="b-fields"></div>
+    </div>
+    <div class="col">
+      <div class="note warn" id="b-msg" hidden></div>
+      <div class="note warn" id="b-warn" hidden></div>
+      <div id="b-out">
+        <h2>Stan dzisiejszy: <span id="stage-name"></span></h2>
+        <div id="today"></div>
+        <p class="hint" id="today-hint"></p>
+        <h3 id="segs-title"></h3>
+        <div class="stack" id="stack" role="img" aria-label="Struktura kosztów"></div>
+        <ul class="legend" id="legend"></ul>
+        <p class="hint" id="stack-note"></p>
+        <h2>Ile jest warte w tym stadzie</h2>
+        <p class="lead">Roczna wartość niewielkiej poprawy jednego wskaźnika, gdy pozostałe się nie zmieniają.</p>
+        <div id="vals"></div>
+        <p class="hint" id="vals-note"></p>
+        <details id="calc"><summary>Pokaż rachunek</summary><div class="in" id="calc-in"></div></details>
+        <div class="actions"><a class="btn" href="#zmiana">Policz planowaną zmianę</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p-zmiana" role="tabpanel" aria-labelledby="t-zmiana" hidden>
+  <div class="cols">
+    <div class="col">
+      <h2>Planowana zmiana</h2>
+      <div id="c-fields"></div>
+      <div class="note" id="evid"></div>
+      <details id="lung">
+        <summary>Mam wyniki oceny płuc z rzeźni</summary>
+        <div class="in">
+          <p class="lead">Średni odsetek tkanki płucnej zmienionej zapalnie, dziś i po zmianie.</p>
+          <div class="fields">
+            <div class="field"><label for="c-lf">Dziś</label><div class="inp"><input id="c-lf" data-bind="st.tucz.change.lungFrom" inputmode="decimal" autocomplete="off"><span class="u">%</span></div></div>
+            <div class="field"><label for="c-lt">Cel</label><div class="inp"><input id="c-lt" data-bind="st.tucz.change.lungTo" inputmode="decimal" autocomplete="off"><span class="u">%</span></div></div>
+          </div>
+          <p class="hint" id="lung-out"></p>
+          <div class="actions"><button type="button" class="btn ghost small" data-act="lung">Wstaw do przyrostu dziennego</button></div>
+        </div>
+      </details>
+    </div>
+    <div class="col">
+      <div class="note warn" id="c-msg" hidden><p><strong>Najpierw uzupełnij dane</strong> w kroku 1.</p></div>
+      <div id="c-out">
+        <h2>Wynik</h2>
+        <p class="kicker" id="c-kicker">Wynik netto rocznie</p>
+        <p class="big" id="c-net"></p>
+        <div class="row"><span>Korzyść przed kosztem zmiany</span><strong id="c-gross"></strong></div>
+        <div class="row"><span>Koszt zmiany rocznie</span><strong id="c-costy"></strong></div>
+        <div class="row" id="c-roi-row"><span>Z każdej wydanej złotówki wraca</span><strong id="c-roi"></strong></div>
+        <div class="row" id="c-pay-row"><span>Zwrot inwestycji jednorazowej</span><strong id="c-pay"></strong></div>
+        <h3>Odporność wyniku</h3>
+        <p class="lead" id="rob-lead"></p>
+        <div id="rob"></div>
+        <h3>Stan dzisiejszy i po zmianie</h3>
+        <table class="cmp">
+          <thead><tr><th scope="col">Wskaźnik</th><th scope="col">Dziś</th><th scope="col">Po zmianie</th></tr></thead>
+          <tbody id="cmp"></tbody>
+        </table>
+        <h3>Skąd bierze się korzyść</h3>
+        <div id="contrib"></div>
+        <h2>Próg opłacalności</h2>
+        <p class="lead" id="be-lead"></p>
+        <div id="be"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p-sygnal" role="tabpanel" aria-labelledby="t-sygnal" hidden>
+  <div class="cols">
+    <div class="col">
+      <h2>Leczenie w jednej partii</h2>
+      <p class="lead">Każde leczenie grupowe pokazuje miejsce, w którym wcześniej zawiodła profilaktyka. Wpisz leczenia z jednej partii, żeby zobaczyć, gdzie go szukać.</p>
+      <div class="fields">
+        <div class="field wide"><label for="s-name">Partia</label><input class="txt" id="s-name" data-bind="batch.name" autocomplete="off" placeholder="np. tucz, wstawienie wrześniowe"></div>
+        <div class="field"><label for="s-n">Zwierząt w partii</label><div class="inp"><input id="s-n" data-bind="batch.n" inputmode="numeric" autocomplete="off"><span class="u">szt.</span></div></div>
+        <div class="field"><label for="s-days">Długość okresu</label><div class="inp"><input id="s-days" data-bind="batch.days" inputmode="numeric" autocomplete="off"><span class="u">dni</span></div></div>
+      </div>
+      <h3>Leczenia</h3>
+      <p class="lead">Grupowo oznacza podanie leku całej grupie w wodzie lub paszy.</p>
+      <div id="rows"></div>
+      <div class="actions"><button type="button" class="btn ghost small" data-act="add-row">Dodaj leczenie</button></div>
+    </div>
+    <div class="col">
+      <div class="note warn" id="s-msg" hidden></div>
+      <div id="s-out">
+        <h2>Sygnał</h2>
+        <p class="kicker">Dni pod leczeniem</p>
+        <p class="big" id="s-pct"></p>
+        <div class="row"><span>Zwierzęciodni leczenia</span><strong id="s-ad"></strong></div>
+        <div class="row"><span>W tym leczenie grupowe</span><strong id="s-group"></strong></div>
+        <h3>Powody leczenia</h3>
+        <div id="s-by"></div>
+        <p class="hint" id="s-note"></p>
+        <h3>Kiedy zaczynano leczenie</h3>
+        <div id="s-weeks"></div>
+        <p class="hint" id="s-week-note"></p>
+        <p class="hint">Dla porównania: w europejskim badaniu 68 ferm o cyklu zamkniętym świnie były pod leczeniem przez 25% życia przed zmianami w profilaktyce i przez 16% po nich (mediana, od urodzenia do uboju). Tamten wskaźnik liczono dawkami standardowymi, więc porównanie jest orientacyjne.</p>
+      </div>
+      <h2>Co sprawdzić najpierw</h2>
+      <div id="sig-checks"></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+  <div class="cols">
+    <div class="col">
+      <h2>Bioasekuracja</h2>
+      <p class="lead">Bioasekurację najlepiej ocenia bezpłatna ankieta <a href="https://biocheckgent.com/en">Biocheck.UGent</a>, około 20 minut. Ta aplikacja jej nie powtarza. Wpisz tu jej wynik.</p>
+      <div class="fields">
+        <div class="field"><label for="bio-ext">Bioasekuracja zewnętrzna</label><div class="inp"><input id="bio-ext" data-bind="bio.ext" inputmode="numeric" autocomplete="off"><span class="u">%</span></div></div>
+        <div class="field"><label for="bio-int">Bioasekuracja wewnętrzna</label><div class="inp"><input id="bio-int" data-bind="bio.int" inputmode="numeric" autocomplete="off"><span class="u">%</span></div></div>
+      </div>
+      <p class="hint" id="bio-note"></p>
+      <h2>Poza ankietą bioasekuracji</h2>
+      <p class="lead">Lista uzupełnia ankietę o zarządzanie siarą i odsadzeniem, mikroklimat, szczepienia, diagnostykę i sposób leczenia. Punkty zaznaczone w kroku 3 też trafiają do planu.</p>
+      <div id="areas"></div>
+    </div>
+    <div class="col">
+      <h2>Zmiany na najbliższy cykl</h2>
+      <p class="lead">Wybierz dwie lub trzy z punktów do poprawy. Mniej zmian naraz łatwiej wdrożyć i zmierzyć.</p>
+      <ul class="cl" id="picks"></ul>
+      <p class="hint" id="picks-note"></p>
+      <h2>Punkt wyjścia</h2>
+      <p class="lead">Zapisz dzisiejsze wskaźniki. Po jednym lub dwóch cyklach wpisz nowe dane w kroku 1 i porównaj.</p>
+      <div id="snap"></div>
+      <div class="actions"><button type="button" class="btn ghost small" data-act="snap">Zapisz dzisiejsze wskaźniki</button><button type="button" class="del" data-act="snap-del" id="snap-del" hidden>Usuń zapisany punkt wyjścia</button></div>
+      <h2>Podsumowanie do przekazania</h2>
+      <div class="fields">
+        <div class="field wide"><label for="f-farm">Gospodarstwo</label><input class="txt" id="f-farm" data-bind="farm" autocomplete="off" placeholder="nazwa lub numer stada"></div>
+        <div class="field wide"><label for="sum">Tekst dla hodowcy, lekarza weterynarii i doradcy</label><textarea id="sum" rows="18" readonly></textarea></div>
+      </div>
+      <div class="actions"><button type="button" class="btn" data-act="copy">Kopiuj podsumowanie</button><span class="hint" id="copy-msg" role="status"></span></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <details id="assump">
+    <summary>Założenia i źródła</summary>
+    <div class="in">
+      <div class="fields">
+        <div class="field"><label for="a-k">Udział paszy i dni tuczu zużytych przez padłą sztukę</label><div class="inp"><input id="a-k" data-bind="assump.k" inputmode="decimal" autocomplete="off"><span class="u">%</span></div></div>
+        <div class="field"><label for="a-fm">Pasza bytowa na każdy dzień tuczu</label><div class="inp"><input id="a-fm" data-bind="assump.fm" inputmode="decimal" autocomplete="off"><span class="u">kg/dzień</span></div></div>
+        <div class="field"><label for="a-lung">Utrata przyrostu na 1% zmienionych płuc</label><div class="inp"><input id="a-lung" data-bind="assump.lung" inputmode="decimal" autocomplete="off"><span class="u">g/dzień</span></div></div>
+      </div>
+      <ul>
+        <li>Lochy: liczba prosiąt odsadzonych od lochy rocznie to żywo urodzone w miocie razy mioty w roku razy odsetek prosiąt, które przeżyły do odsadzenia. Rachunek nie dolicza dodatkowej paszy lochy przy większej liczbie miotów.</li>
+        <li>Nadwyżka to sprzedaż minus zwierzę na wejściu, pasza, leki i koszty dzienne. Kosztów stałych rachunek nie obejmuje. Nie zmieniają one różnicy między stanem dzisiejszym a stanem po zmianie.</li>
+        <li>Zużycie paszy wpisuje się tak, jak liczy je gospodarstwo: cała pasza podzielona przez przyrost sprzedanych tuczników. Rachunek przyjmuje, że padła sztuka zużyła podaną wyżej część paszy i dni tuczu.</li>
+        <li>Tucz i odchów warchlaków liczone są tym samym rachunkiem. Krótszy okres oszczędza paszę bytową. Puste pole oznacza wartość wyliczoną z potrzeb bytowych według NRC 2012 (197 kcal energii metabolicznej na kg masy ciała do potęgi 0,60) dla paszy 13 MJ EM/kg. <a href="https://koreascience.kr/article/JAKO201634347320409.pdf">Źródło wzoru</a>.</li>
+        <li>Płuca: średnio 37 g niższego przyrostu dziennego na każde 10% tkanki zmienionej zapalnie (Straw i in. 1989, przegląd badań). Wynik orientacyjny. <a href="https://sanweb.lib.msu.edu/DMC/Ag.%20Ext.%202007-Chelsie/PDF/e1125-2002.pdf">Źródło</a>.</li>
+        <li>Dni pod leczeniem to zwierzęciodni leczenia podzielone przez zwierzęciodni w partii. Wartości porównawcze: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7050127">Raasch i in. 2020</a>.</li>
+      </ul>
+    </div>
+  </details>
+  <details id="data">
+    <summary>Zapis i wczytanie danych</summary>
+    <div class="in">
+      <p>Wpisane dane są pamiętane w tej przeglądarce, ale znikną po jej wyczyszczeniu i nie przechodzą na inne urządzenie. Żeby je zachować albo przekazać, zapisz je i wczytaj później.</p>
+      <div class="actions" style="margin-top:8px"><button type="button" class="btn ghost small" data-act="export" id="export-btn">Zapisz dane do pliku</button></div>
+      <div class="fields" style="margin-top:14px">
+        <div class="field wide"><label for="io-file">Wczytaj dane z pliku</label><input class="txt" type="file" id="io-file" accept=".json,application/json,text/plain"></div>
+        <div class="field wide"><label for="io">Albo wklej tu zapisane dane</label><textarea id="io" rows="3" autocomplete="off" spellcheck="false"></textarea></div>
+      </div>
+      <div class="actions" style="margin-top:10px"><button type="button" class="btn ghost small" data-act="import">Wczytaj wklejone dane</button><span class="hint" id="io-msg" role="status"></span></div>
+    </div>
+  </details>
+  <details id="limits">
+    <summary>Czego ten rachunek nie obejmuje</summary>
+    <div class="in">
+      <ul>
+        <li>Nie przewiduje efektu zmiany. Spodziewany efekt wpisuje użytkownik, a wyniki badań podane w kroku 2 są średnimi z wielu stad.</li>
+        <li>Nie obejmuje kosztów stałych, pracy własnej, remontu stada loch ani zmian jakości tuszy.</li>
+        <li>Tucz i odchów liczone są z jedną średnią ceną paszy i stałym przyrostem w całym okresie.</li>
+        <li>Nie został sprawdzony na danych rzeczywistych gospodarstw. Wynik warto porównać z własną księgowością stada.</li>
+      </ul>
+    </div>
+  </details>
+  <p>Narzędzie pomocnicze. Rozpoznanie i decyzja o leczeniu należą do lekarza weterynarii. Wersja 1.1, grudzień 2026.</p>
+  <p class="sig">Opracowanie: Maciej Kochanowski, Dział Bakteriologii i Chorób Bakteryjnych Zwierząt, Państwowy Instytut Weterynaryjny – Państwowy Instytut Badawczy w Puławach.</p>
+  <div class="actions"><button type="button" class="btn ghost small" data-act="example">Wczytaj dane przykładowe</button><button type="button" class="btn ghost small" data-act="clear">Wyczyść wszystko</button></div>
+</footer>
+
+<script>var Model = (function () {
+  'use strict';
+  /* Średnia z masy^0,60 przy liniowym wzroście od wi do wo */
+  function avgPow(wi, wo) {
+    return (Math.pow(wo, 1.6) - Math.pow(wi, 1.6)) / (1.6 * (wo - wi));
+  }
+  /* Pasza bytowa, kg/dzień. NRC 2012: EM bytowa = 197 kcal x masa^0,60 */
+  function maintenanceFeed(wi, wo, mjPerKg) {
+    return 197 * avgPow(wi, wo) / (mjPerKg / 0.004184);
+  }
+  function parts(b, k, s, m, feed, days, vet) {
+    var load = s + k * m;
+    var p = {
+      revenue: s * b.wo * b.price,
+      weaner: b.weaner,
+      feed: load * feed * b.feedPrice / 1000,
+      day: load * days * b.dayCost,
+      vet: vet
+    };
+    p.cost = p.weaner + p.feed + p.day + p.vet;
+    p.margin = p.revenue - p.cost;
+    return p;
+  }
+  /* b: stado, a: założenia {k, fm}, ch: zmiana {dAdg, dFcr, dMort, dVet, costPerPig, oneOff, years} */
+  function run(b, a, ch) {
+    ch = ch || {};
+    var gain = b.wo - b.wi, k = a.k;
+    var mA = b.mort / 100, sA = 1 - mA;
+    var daysA = gain / (b.adg / 1000);
+    var feedA = gain * b.fcr * sA / (sA + k * mA);
+    var pA = parts(b, k, sA, mA, feedA, daysA, b.vet);
+
+    var adgB = b.adg + (ch.dAdg || 0);
+    var mortB = Math.max(0, b.mort - (ch.dMort || 0));
+    var mB = mortB / 100, sB = 1 - mB;
+    var daysB = gain / (adgB / 1000);
+    var feedB = Math.max(0, feedA - (daysA - daysB) * a.fm - (ch.dFcr || 0) * gain);
+    var vetB = Math.max(0, b.vet - (ch.dVet || 0));
+    var pB = parts(b, k, sB, mB, feedB, daysB, vetB);
+
+    var E = b.emptyDays >= 0 ? b.emptyDays : 0;
+    var nB = b.refill ? b.n * (daysA + E) / (daysB + E) : b.n;
+    var years = ch.years > 0 ? ch.years : 1;
+    var costPig = nB * (ch.costPerPig || 0);
+    var costOne = (ch.oneOff || 0) / years;
+    var A = { days: daysA, feed: feedA, fcr: b.fcr, mort: b.mort, adg: b.adg, parts: pA, pigs: b.n, annual: b.n * pA.margin };
+    var B = { days: daysB, feed: feedB, fcr: (sB + k * mB) * feedB / (sB * gain), mort: mortB, adg: adgB, parts: pB, pigs: nB,
+              gross: nB * pB.margin, cost: costPig + costOne, costVar: costPig, costOne: costOne };
+    B.annual = B.gross - B.cost;
+    return { A: A, B: B, gross: B.gross - A.annual, net: B.annual - A.annual };
+  }
+  /* Rozpisanie wartości punktów dla tuczu i odchowu (bez dodatkowych wstawień) */
+  function explainGrow(b, a) {
+    var gain = b.wo - b.wi, k = a.k, mo = b.mort / 100, s = 1 - mo, load = s + k * mo;
+    var days = gain / (b.adg / 1000), feed = gain * b.fcr * s / load;
+    var dDays = days - gain / ((b.adg + 10) / 1000), perDay = a.fm * b.feedPrice / 1000 + b.dayCost;
+    var dm = Math.min(1, b.mort) / 100, dv = Math.min(1, b.vet);
+    var saved = b.wo * b.price - (1 - k) * feed * b.feedPrice / 1000 - (1 - k) * days * b.dayCost;
+    return { gain: gain, load: load, dDays: dDays, perDay: perDay, adg: b.n * load * dDays * perDay,
+             fcr: b.n * load * 0.05 * gain * b.feedPrice / 1000, dm: dm, saved: saved, mort: b.n * dm * saved, dv: dv, vet: b.n * dv };
+  }
+  /* Lochy. b: {n, lb, lsy, mort, value, cPig, feedKg, feedPrice, vet, other}; ch: {dLb, dLsy, dMort, dVet, costPerUnit, oneOff, years} */
+  function runSow(b, ch) {
+    ch = ch || {};
+    function sp(lb, lsy, mort, vet) {
+      var w = lb * lsy * (1 - mort / 100);
+      var p = { w: w, revenue: w * b.value, piglet: w * b.cPig, feed: b.feedKg * b.feedPrice / 1000, vet: vet, other: b.other };
+      p.cost = p.piglet + p.feed + p.vet + p.other;
+      p.margin = p.revenue - p.cost;
+      return p;
+    }
+    var pA = sp(b.lb, b.lsy, b.mort, b.vet);
+    var lbB = b.lb + (ch.dLb || 0), lsyB = b.lsy + (ch.dLsy || 0);
+    var mortB = Math.max(0, b.mort - (ch.dMort || 0));
+    var pB = sp(lbB, lsyB, mortB, Math.max(0, b.vet - (ch.dVet || 0)));
+    var years = ch.years > 0 ? ch.years : 1;
+    var costVar = b.n * (ch.costPerUnit || 0), costOne = (ch.oneOff || 0) / years;
+    var A = { lb: b.lb, lsy: b.lsy, mort: b.mort, parts: pA, annual: b.n * pA.margin };
+    var B = { lb: lbB, lsy: lsyB, mort: mortB, parts: pB, gross: b.n * pB.margin, cost: costVar + costOne, costVar: costVar, costOne: costOne };
+    B.annual = B.gross - B.cost;
+    return { A: A, B: B, gross: B.gross - A.annual, net: B.annual - A.annual };
+  }
+  /* Najmniejsze x w (0, hi], dla którego f(x) >= 0. null = nieosiągalne. */
+  function breakEven(f, hi) {
+    var lo = 0;
+    if (!(hi > 0) || f(hi) < 0) return null;
+    for (var i = 0; i < 60; i++) {
+      var mid = (lo + hi) / 2;
+      if (f(mid) >= 0) hi = mid; else lo = mid;
+    }
+    return hi;
+  }
+  function signal(n, days, rows) {
+    var treated = 0, group = 0, by = {}, weeks = {}, timed = 0;
+    rows.forEach(function (r) {
+      var ad = (r.animals > 0 ? r.animals : 0) * (r.days > 0 ? r.days : 0);
+      treated += ad;
+      if (r.mode === 'group') group += ad;
+      by[r.reason] = (by[r.reason] || 0) + ad;
+      if (r.week >= 1 && ad > 0) { var w = Math.floor(r.week); weeks[w] = (weeks[w] || 0) + ad; timed += ad; }
+    });
+    var atRisk = n * days;
+    return { treated: treated, atRisk: atRisk, pct: atRisk > 0 ? 100 * treated / atRisk : NaN,
+             groupShare: treated > 0 ? 100 * group / treated : NaN, by: by, weeks: weeks, timed: timed };
+  }
+  return { maintenanceFeed: maintenanceFeed, run: run, explainGrow: explainGrow, runSow: runSow, breakEven: breakEven, signal: signal };
+})();
+if (typeof module !== 'undefined') module.exports = Model;
+</script>
+<script>(function () {
+  'use strict';
+  var KEY = 'rzs-v2';
+  var TABS = ['stado', 'zmiana', 'sygnal', 'plan'];
+  var STAGES = ['tucz', 'odchow', 'lochy'];
+  var $ = function (id) { return document.getElementById(id); };
+  var framed = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+
+  var AREAS = [
+    { name: 'Bioasekuracja zewnętrzna', items: [
+      [1, 'Zwierzęta kupowane z jednego źródła o znanym statusie zdrowotnym, z wynikami badań i programem szczepień.'],
+      [2, 'Kwarantanna i adaptacja nowych zwierząt w osobnym budynku przez 4–6 tygodni.'],
+      [3, 'Rampa załadunkowa na granicy strefy czystej. Zwierzę, które weszło na rampę, nie wraca do budynku.'],
+      [4, 'Kontener na padłe zwierzęta na skraju gospodarstwa, bez wjazdu pojazdu odbierającego.'],
+      [5, 'Śluza z podziałem na strefę brudną i czystą, odzież i obuwie gospodarstwa dla każdej osoby, mycie rąk.'],
+      [6, 'Zwalczanie gryzoni. Ptaki, koty i psy bez dostępu do budynków.'],
+      [7, 'Pasza w zamkniętych silosach, woda z badanego źródła.']
+    ] },
+    { name: 'Bioasekuracja wewnętrzna', items: [
+      [8, 'Całe pomieszczenie pełne, całe puste. Bez dokładania młodszych zwierząt i bez zostawiania słabszych sztuk na kolejny cykl.'],
+      [9, 'Między cyklami mycie z detergentem, suszenie, dezynfekcja i ponowne suszenie.'],
+      [10, 'Praca w kolejności od zwierząt najmłodszych i zdrowych do starszych i chorych, osobne narzędzia dla sekcji.'],
+      [11, 'Zmiana igieł co najmniej między kojcami lub miotami.'],
+      [12, 'Kojec szpitalny. Wyleczone zwierzęta nie wracają do młodszych grup.'],
+      [13, 'Wyrównywanie miotów tylko w pierwszej dobie i w niezbędnym zakresie.']
+    ] },
+    { name: 'Poród i siara', items: [
+      [14, 'Nadzór nad porodem. Każde prosię pobiera siarę w pierwszej dobie, co najmniej około 200 g.'],
+      [15, 'Dzielone karmienie w licznych miotach.'],
+      [16, 'Ciepłe i suche legowisko dla prosiąt, bez przeciągów.'],
+      [17, 'Lochy szczepione przeciw głównym przyczynom biegunek prosiąt, według zaleceń lekarza weterynarii.']
+    ] },
+    { name: 'Odsadzenie', items: [
+      [18, 'Odsadzane prosięta starsze i cięższe, nie wcześniej niż w 28. dniu życia.'],
+      [19, 'Pasza stała podawana jeszcze przy losze.'],
+      [20, 'Stopniowa zmiana paszy i ograniczony poziom białka w pierwszych tygodniach po odsadzeniu.'],
+      [21, 'Poidła o właściwej wysokości i przepływie, dostępne od pierwszej godziny.'],
+      [22, 'Wyższa temperatura w pierwszych dniach po odsadzeniu.']
+    ] },
+    { name: 'Powietrze, woda, pasza', items: [
+      [23, 'Wentylacja oceniana na wysokości zwierząt: bez przeciągów, amoniaku i nadmiaru pyłu, z małymi dobowymi wahaniami temperatury.'],
+      [24, 'Obsada zgodna z normą lub niższa.'],
+      [25, 'Woda badana także na końcu linii, przepływ poideł sprawdzany, instalacja czyszczona z biofilmu.'],
+      [26, 'Kontrola mykotoksyn, właściwa struktura paszy, higiena koryt i linii paszowych.']
+    ] },
+    { name: 'Szczepienia', items: [
+      [27, 'Program szczepień ustalony przez lekarza weterynarii na podstawie diagnostyki stada.'],
+      [28, 'Szczepionki przechowywane w 2–8 °C, lodówka z termometrem.'],
+      [29, 'Szczepione zwierzęta zdrowe, w terminie, pełną dawką, igłą o właściwej długości.']
+    ] },
+    { name: 'Diagnostyka', items: [
+      [30, 'Sekcje padłych zwierząt na początku problemu, przed leczeniem stada.'],
+      [31, 'Materiał do badań i antybiogram od zwierząt jeszcze nieleczonych.'],
+      [32, 'Wyniki oceny płuc i opłucnej z rzeźni analizowane po każdej partii.'],
+      [33, 'Monitoring serologiczny do ustalenia terminu szczepień.']
+    ] },
+    { name: 'Leczenie', items: [
+      [34, 'Stały lekarz weterynarii, regularne wizyty także bez problemów, plan zdrowia stada.'],
+      [35, 'Pojedyncze chore sztuki leczone indywidualnie i izolowane. Leczenie grupowe tylko decyzją lekarza weterynarii.'],
+      [36, 'Leczenie przez wodę: dawka liczona z rzeczywistego zużycia wody i masy zwierząt, skalibrowany dozownik, płukanie instalacji po leczeniu.'],
+      [37, 'Pełna dawka i pełny czas leczenia, przestrzegana karencja.'],
+      [38, 'Dokumentacja leczenia prowadzona na bieżąco i analizowana raz w roku.']
+    ] }
+  ];
+  var ITEM = {};
+  AREAS.forEach(function (a) { a.items.forEach(function (it) { ITEM[it[0]] = it[1]; }); });
+
+  var REASONS = [
+    { id: 'suck', name: 'Biegunka prosiąt ssących', items: [14, 15, 16, 17, 9, 13, 31] },
+    { id: 'wean', name: 'Biegunka po odsadzeniu', items: [18, 19, 20, 21, 22, 25, 8, 31] },
+    { id: 'resp', name: 'Układ oddechowy', items: [23, 24, 8, 2, 27, 28, 32, 31] },
+    { id: 'other', name: 'Inny powód', items: [30, 31, 34, 35] }
+  ];
+  var REASON = {};
+  REASONS.forEach(function (r) { REASON[r.id] = r; });
+
+  /* ---------- liczby ---------- */
+  function P(s) {
+    if (s == null) return NaN;
+    s = String(s).replace(/[\s  ]/g, '').replace(',', '.');
+    if (s === '') return NaN;
+    var x = Number(s);
+    return isFinite(x) ? x : NaN;
+  }
+  function Z(s) { var x = P(s); return isFinite(x) ? x : 0; }
+  var nf = {};
+  function fmt(x, d) {
+    d = d || 0;
+    if (!nf[d]) nf[d] = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
+    var r = nf[d].format(Math.abs(x));
+    return (x < 0 && Number(x.toFixed(d)) !== 0 ? '−' : '') + r;
+  }
+  function year(x) { return Math.abs(x) >= 1000 ? Math.round(x / 10) * 10 : Math.round(x); }
+  function zlY(x) { return fmt(year(x)) + ' zł'; }
+  function zlYs(x) { var y = year(x); return (y > 0 ? '+' : '') + fmt(y) + ' zł'; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ceilTo(x, step) { return Math.ceil(x / step - 1e-9) * step; }
+  function today() { var d = new Date(); return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear(); }
+
+  /* ---------- etapy produkcji ---------- */
+  function growStage(id) {
+    var T = id === 'tucz';
+    return {
+      id: id, grow: true, name: T ? 'Tucz' : 'Odchów warchlaków',
+      baseKeys: ['n', 'wi', 'wo', 'adg', 'fcr', 'mort', T ? 'price' : 'exitValue', 'feedPrice', 'weaner', 'vet', 'dayCost', 'emptyDays'],
+      groups: [
+        { title: 'Produkcja', fields: [
+          ['n', T ? 'Tuczniki wstawiane rocznie' : 'Prosięta wstawiane rocznie', 'szt.', 'numeric'],
+          ['mort', T ? 'Upadki w tuczu' : 'Upadki w odchowie', '%'],
+          ['wi', 'Masa przy wstawieniu', 'kg'],
+          ['wo', T ? 'Masa przy sprzedaży' : 'Masa na koniec odchowu', 'kg'],
+          ['adg', 'Przyrost dzienny', 'g'],
+          ['fcr', 'Zużycie paszy na kg przyrostu', 'kg']
+        ] },
+        { title: 'Ceny i koszty', fields: [
+          T ? ['price', 'Cena żywca netto', 'zł/kg'] : ['exitValue', 'Wartość warchlaka na koniec odchowu', 'zł/szt.'],
+          ['feedPrice', 'Cena paszy, średnio', 'zł/t'],
+          ['weaner', T ? 'Koszt warchlaka' : 'Wartość prosięcia odsadzonego', 'zł/szt.'],
+          ['vet', 'Leki, szczepienia, weterynaria', 'zł/szt.'],
+          ['dayCost', 'Pozostałe koszty jednego dnia: energia, woda, praca', 'zł/szt./dzień', 'decimal', true]
+        ] }
+      ],
+      req: [['n', T ? 'liczba tuczników wstawianych rocznie' : 'liczba prosiąt wstawianych rocznie'], ['wi', 'masa przy wstawieniu'], ['wo', T ? 'masa przy sprzedaży' : 'masa na koniec odchowu'],
+        ['adg', 'przyrost dzienny'], ['fcr', 'zużycie paszy na kg przyrostu'], ['price', T ? 'cena żywca' : 'wartość warchlaka'], ['feedPrice', 'cena paszy'], ['weaner', T ? 'koszt warchlaka' : 'wartość prosięcia odsadzonego']],
+      costKey: 'costPerPig', costField: ['costPerPig', 'Koszt na sztukę', 'zł/szt.'],
+      effects: [
+        ['dAdg', 'Przyrost dzienny wyższy o', 'g', 5, 0],
+        ['dFcr', 'Zużycie paszy na kg przyrostu niższe o', 'kg', 0.01, 2],
+        ['dMort', 'Upadki niższe o', 'pkt proc.', 0.1, 1],
+        ['dVet', 'Koszt leków na sztukę niższy o', 'zł/szt.', 0.5, 1]
+      ],
+      levers: [
+        { key: 'dAdg', step: 10, label: 'Przyrost dzienny wyższy o 10 g', short: '+10 g przyrostu dziennie' },
+        { key: 'dFcr', step: 0.05, label: 'Zużycie paszy niższe o 0,05 kg na kg przyrostu', short: '−0,05 kg paszy na kg przyrostu' },
+        { key: 'dMort', step: 1, label: 'Upadki niższe o 1 punkt procentowy', short: '−1 pkt proc. upadków' },
+        { key: 'dVet', step: 1, label: 'Koszt leków niższy o 1 zł na sztukę', short: '−1 zł leków na sztukę' }
+      ],
+      contrib: { dAdg: T ? 'Wyższy przyrost i krótszy tucz' : 'Wyższy przyrost i krótszy odchów', dFcr: 'Lepsze wykorzystanie paszy', dMort: 'Mniej upadków', dVet: 'Niższy koszt leków' },
+      read: function (s) {
+        var wo = P(s.wo);
+        return { n: P(s.n), wi: P(s.wi), wo: wo, adg: P(s.adg), fcr: P(s.fcr), mort: P(s.mort),
+          price: T ? P(s.price) : P(s.exitValue) / wo, feedPrice: P(s.feedPrice), weaner: P(s.weaner),
+          vet: Z(s.vet), dayCost: Z(s.dayCost), refill: !!s.refill, emptyDays: Z(s.emptyDays) };
+      },
+      other: function (b) { return (b.wi > 0 && b.wo > 0 && b.wo <= b.wi) ? ['Masa końcowa musi być większa niż masa przy wstawieniu.'] : []; },
+      assump: function (b) {
+        var k = P(state.assump.k), fm = P(state.assump.fm), lung = P(state.assump.lung);
+        var auto = (b.wo > b.wi && b.wi > 0) ? Model.maintenanceFeed(b.wi, b.wo, 13) : NaN;
+        return { k: (k >= 0 && k <= 100) ? k / 100 : 0.5, fm: fm >= 0 ? fm : (isFinite(auto) ? auto : 0), fmAuto: auto, lung: lung >= 0 ? lung : 3.7 };
+      },
+      run: function (b, a, ch) { return Model.run(b, a, ch); },
+      max: function (b, key) { return key === 'dAdg' ? 400 : key === 'dFcr' ? b.fcr * 0.5 : key === 'dMort' ? b.mort : b.vet; },
+      cap: function (b, key) { return key === 'dMort' ? b.mort : key === 'dVet' ? b.vet : Infinity; },
+      noVet: function (b) { return !(b.vet > 0); },
+      today: function (b, a, r) {
+        var p = r.A.parts;
+        return {
+          rows: [
+            [T ? 'Długość tuczu' : 'Długość odchowu', fmt(r.A.days) + ' dni'],
+            ['Pasza na jedną sztukę', fmt(r.A.feed, r.A.feed < 100 ? 1 : 0) + ' kg'],
+            ['Nadwyżka na sztukę wstawioną', fmt(p.margin, 2) + ' zł', p.margin < 0],
+            ['Nadwyżka roczna', zlY(r.A.annual), r.A.annual < 0]
+          ],
+          hint: 'Nadwyżka to wartość sprzedaży minus ' + (T ? 'warchlak' : 'prosię') + ', pasza, leki i koszty dzienne. Bez kosztów stałych.',
+          segsTitle: T ? 'Koszt jednego tucznika' : 'Koszt jednego warchlaka',
+          segs: [[T ? 'Warchlak' : 'Prosię odsadzone', p.weaner, '--s1'], ['Pasza', p.feed, '--s2'], ['Koszty dzienne', p.day, '--s3'], ['Leki, szczepienia, weterynaria', p.vet, '--s4']],
+          note: 'Na sztukę wstawioną. Sprzedaż daje ' + fmt(p.revenue, 2) + ' zł, koszty to ' + fmt(p.cost, 2) + ' zł. Leki i weterynaria stanowią ' +
+            fmt(100 * p.vet / p.cost, 1) + '% kosztów, pasza ' + fmt(100 * p.feed / p.cost) + '%.',
+          vetShare: 100 * p.vet / p.cost
+        };
+      },
+      leverNote: function (b, vals) {
+        var note = b.dayCost > 0 ? '' : 'Nie podano kosztów dnia, więc krótszy okres liczy się tylko oszczędzoną paszą. ';
+        if (vals[3] > 0 && vals[1] > 0) note += 'W tym stadzie 0,05 kg lepszego wykorzystania paszy jest warte tyle, co obniżenie kosztu leków o ' + fmt(vals[1] / vals[3], 2) + ' zł na sztukę.';
+        return note;
+      },
+      cmp: function (b, r) {
+        var sA = 1 - r.A.mort / 100, sB = 1 - r.B.mort / 100;
+        return [
+          ['Przyrost dzienny, g', fmt(r.A.adg), fmt(r.B.adg)],
+          [T ? 'Długość tuczu, dni' : 'Długość odchowu, dni', fmt(r.A.days), fmt(r.B.days)],
+          ['Zużycie paszy, kg/kg', fmt(r.A.fcr, 2), fmt(r.B.fcr, 2)],
+          ['Upadki, %', fmt(r.A.mort, 1), fmt(r.B.mort, 1)],
+          [T ? 'Tuczniki sprzedane rocznie' : 'Warchlaki odchowane rocznie', fmt(r.A.pigs * sA), fmt(r.B.pigs * sB)],
+          ['Nadwyżka na sztukę, zł', fmt(r.A.parts.margin, 2), fmt(r.B.parts.margin, 2)],
+          ['Nadwyżka roczna po koszcie zmiany, zł', fmt(year(r.A.annual)), fmt(year(r.B.annual))]
+        ];
+      },
+      beFmt: function (b, be) {
+        return [
+          ['Przyrost dzienny wyższy o', be.dAdg == null ? 'poza zasięgiem' : fmt(ceilTo(be.dAdg, 1)) + ' g'],
+          ['Zużycie paszy niższe o', be.dFcr == null ? 'poza zasięgiem' : fmt(ceilTo(be.dFcr, 0.01), 2) + ' kg/kg'],
+          ['Upadki niższe o', be.dMort == null ? 'poza zasięgiem (dziś ' + fmt(b.mort, 1) + '%)' : fmt(ceilTo(be.dMort, 0.1), 1) + ' pkt proc.'],
+          ['Koszt leków niższy o', be.dVet == null ? 'poza zasięgiem (dziś ' + fmt(b.vet, 2) + ' zł)' : fmt(ceilTo(be.dVet, 0.1), 1) + ' zł/szt.']
+        ];
+      },
+      ind: function (b, r) {
+        return [['Przyrost dzienny, g', r.A.adg, 0], [T ? 'Długość tuczu, dni' : 'Długość odchowu, dni', r.A.days, 0], ['Zużycie paszy, kg/kg', r.A.fcr, 2], ['Upadki, %', r.A.mort, 1]];
+      },
+      ranges: T
+        ? [['adg', 500, 1200, 'przyrost dzienny'], ['fcr', 2.2, 3.8, 'zużycie paszy'], ['mort', 0, 10, 'upadki'], ['wi', 15, 50, 'masa przy wstawieniu'], ['wo', 90, 150, 'masa przy sprzedaży']]
+        : [['adg', 250, 700, 'przyrost dzienny'], ['fcr', 1.2, 2.4, 'zużycie paszy'], ['mort', 0, 10, 'upadki'], ['wi', 4, 12, 'masa przy wstawieniu'], ['wo', 18, 45, 'masa na koniec odchowu']],
+      sens: function (b) {
+        return [[T ? 'Cena żywca niższa o 10%' : 'Wartość warchlaka niższa o 10%', Object.assign({}, b, { price: b.price * 0.9 })],
+          ['Cena paszy wyższa o 10%', Object.assign({}, b, { feedPrice: b.feedPrice * 1.1 })]];
+      },
+      explain: function (b, a) {
+        if (b.refill) return null;
+        var x = Model.explainGrow(b, a), corr = ' × ' + fmt(x.load, 3) + ' (poprawka na upadki)';
+        return [
+          ['+10 g przyrostu', 'okres krótszy o ' + fmt(x.dDays, 2) + ' dnia × ' + fmt(x.perDay, 2) + ' zł za dzień (' + fmt(a.fm, 2) + ' kg paszy bytowej i koszty dzienne) × ' + fmt(b.n) + ' szt.' + corr, x.adg],
+          ['−0,05 kg paszy na kg', '0,05 kg × ' + fmt(x.gain, 1) + ' kg przyrostu × ' + fmt(b.feedPrice / 1000, 2) + ' zł za kg paszy × ' + fmt(b.n) + ' szt.' + corr, x.fcr],
+          ['−' + fmt(100 * x.dm, 1) + ' pkt proc. upadków', fmt(b.n * x.dm, 1) + ' szt. więcej sprzedanych × ' + fmt(x.saved, 2) + ' zł (sprzedaż minus pasza i dni, których padła sztuka nie zużyła)', x.mort],
+          ['−' + fmt(x.dv, 2) + ' zł leków', fmt(x.dv, 2) + ' zł × ' + fmt(b.n) + ' szt.', x.vet]
+        ];
+      },
+      evidence: function () {
+        var P17 = '<a href="https://pubmed.ncbi.nlm.nih.gov/27362766/">Postma i in. 2017</a>';
+        if (T) return { fill: { dAdg: '5,9', dMort: '0,6' }, html: '<p><strong>Co obserwowano w badaniach.</strong> W 61 stadach flamandzkich po wdrożeniu planów profilaktyki zużycie antybiotyków od urodzenia do uboju spadło o 52%, przyrost dzienny wzrósł o 5,9 g, a upadki w tuczu spadły o 0,6 punktu procentowego (' + P17 + '). W 70 fermach z czterech krajów przyrosty, wykorzystanie paszy i upadki nie zmieniły się istotnie przy mniejszym leczeniu (<a href="https://agris.fao.org/search/es/records/65e015f17c7033e84bf01d3e">Collineau i in. 2017</a>).</p><p>To średnie z wielu stad i z programów obejmujących kilka zmian naraz. Nie są prognozą dla jednego gospodarstwa.</p>' };
+        return { fill: null, html: '<p><strong>Co obserwowano w badaniach.</strong> W 68 fermach z czterech krajów leczenie warchlaków spadło o 54% po wdrożeniu planów profilaktyki, bez pogorszenia zdrowia zwierząt (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7050127">Raasch i in. 2020</a>). W pokrewnej analizie tych ferm przyrosty, wykorzystanie paszy i upadki nie zmieniły się istotnie.</p><p>To średnie z wielu stad. Nie są prognozą dla jednego gospodarstwa.</p>' };
+      },
+      vetLine: function (b, r) { return 'Leki i weterynaria: ' + fmt(b.vet, 2) + ' zł/szt., ' + fmt(100 * r.A.parts.vet / r.A.parts.cost, 1) + '% kosztów sztuki'; }
+    };
+  }
+  function sowStage() {
+    return {
+      id: 'lochy', grow: false, name: 'Lochy',
+      baseKeys: ['n', 'lsy', 'lb', 'mort', 'value', 'cPig', 'feedKg', 'feedPrice', 'vet', 'other'],
+      groups: [
+        { title: 'Produkcja', fields: [
+          ['n', 'Lochy w stadzie', 'szt.', 'numeric'],
+          ['lsy', 'Mioty od lochy rocznie', 'miotu'],
+          ['lb', 'Prosięta żywo urodzone w miocie', 'szt.'],
+          ['mort', 'Upadki prosiąt do odsadzenia', '%']
+        ] },
+        { title: 'Ceny i koszty', fields: [
+          ['value', 'Wartość prosięcia odsadzonego', 'zł/szt.'],
+          ['cPig', 'Koszt zmienny prosięcia: pasza, szczepienia', 'zł/szt.'],
+          ['feedKg', 'Pasza na lochę rocznie', 'kg'],
+          ['feedPrice', 'Cena paszy dla loch', 'zł/t'],
+          ['vet', 'Leki, szczepienia, weterynaria na lochę rocznie', 'zł'],
+          ['other', 'Pozostałe koszty na lochę rocznie', 'zł']
+        ] }
+      ],
+      req: [['n', 'liczba loch'], ['lsy', 'mioty od lochy rocznie'], ['lb', 'prosięta żywo urodzone w miocie'], ['value', 'wartość prosięcia odsadzonego']],
+      costKey: 'costPerUnit', costField: ['costPerUnit', 'Koszt na lochę rocznie', 'zł'],
+      effects: [
+        ['dLb', 'Prosięta żywo urodzone w miocie, więcej o', 'szt.', 0.1, 1],
+        ['dMort', 'Upadki prosiąt do odsadzenia niższe o', 'pkt proc.', 0.5, 1],
+        ['dLsy', 'Mioty od lochy rocznie, więcej o', 'miotu', 0.01, 2],
+        ['dVet', 'Koszt leków na lochę niższy o', 'zł', 5, 0]
+      ],
+      levers: [
+        { key: 'dLb', step: 0.1, label: 'Żywo urodzone w miocie: więcej o 0,1 prosięcia', short: '+0,1 prosięcia żywo urodzonego w miocie' },
+        { key: 'dMort', step: 1, label: 'Upadki prosiąt niższe o 1 punkt procentowy', short: '−1 pkt proc. upadków prosiąt' },
+        { key: 'dLsy', step: 0.05, label: 'Mioty od lochy rocznie: więcej o 0,05', short: '+0,05 miotu od lochy rocznie' },
+        { key: 'dVet', step: 10, label: 'Koszt leków niższy o 10 zł na lochę', short: '−10 zł leków na lochę' }
+      ],
+      contrib: { dLb: 'Więcej prosiąt żywo urodzonych', dMort: 'Mniej upadków prosiąt', dLsy: 'Więcej miotów w roku', dVet: 'Niższy koszt leków' },
+      read: function (s) {
+        return { n: P(s.n), lsy: P(s.lsy), lb: P(s.lb), mort: P(s.mort), value: P(s.value), cPig: Z(s.cPig), feedKg: Z(s.feedKg), feedPrice: Z(s.feedPrice), vet: Z(s.vet), other: Z(s.other) };
+      },
+      other: function () { return []; },
+      assump: function () { return { fmAuto: NaN, lung: 3.7 }; },
+      run: function (b, a, ch) { return Model.runSow(b, ch); },
+      max: function (b, key) { return key === 'dLb' ? 4 : key === 'dLsy' ? 0.6 : key === 'dMort' ? b.mort : b.vet; },
+      cap: function (b, key) { return key === 'dMort' ? b.mort : key === 'dVet' ? b.vet : Infinity; },
+      noVet: function (b) { return !(b.vet > 0); },
+      today: function (b, a, r) {
+        var p = r.A.parts;
+        return {
+          rows: [
+            ['Prosięta odsadzone od lochy rocznie', fmt(p.w, 1)],
+            ['Prosięta odsadzone w stadzie rocznie', fmt(b.n * p.w)],
+            ['Nadwyżka na lochę rocznie', fmt(p.margin) + ' zł', p.margin < 0],
+            ['Nadwyżka roczna', zlY(r.A.annual), r.A.annual < 0]
+          ],
+          hint: 'Nadwyżka to wartość odsadzonych prosiąt minus pasza loch, koszty zmienne prosiąt, leki i pozostałe wpisane koszty. Bez kosztów stałych.',
+          segsTitle: 'Koszt jednej lochy rocznie',
+          segs: [['Pasza loch', p.feed, '--s1'], ['Koszty zmienne prosiąt', p.piglet, '--s2'], ['Pozostałe koszty', p.other, '--s3'], ['Leki, szczepienia, weterynaria', p.vet, '--s4']],
+          note: p.cost > 0 ? 'Na lochę rocznie. Prosięta dają ' + fmt(p.revenue) + ' zł, wpisane koszty to ' + fmt(p.cost) + ' zł. Leki i weterynaria stanowią ' + fmt(100 * p.vet / p.cost, 1) + '% kosztów.' : 'Wpisz koszty, żeby zobaczyć ich strukturę.',
+          vetShare: p.cost > 0 ? 100 * p.vet / p.cost : NaN
+        };
+      },
+      leverNote: function (b) {
+        return 'Jedno prosię odsadzone więcej od każdej lochy rocznie jest warte w tym stadzie ' + zlY(b.n * (b.value - b.cPig)) + '. Rachunek nie dolicza dodatkowej paszy lochy przy większej liczbie miotów.';
+      },
+      cmp: function (b, r) {
+        return [
+          ['Żywo urodzone w miocie', fmt(r.A.lb, 1), fmt(r.B.lb, 1)],
+          ['Mioty od lochy rocznie', fmt(r.A.lsy, 2), fmt(r.B.lsy, 2)],
+          ['Upadki prosiąt, %', fmt(r.A.mort, 1), fmt(r.B.mort, 1)],
+          ['Odsadzone od lochy rocznie', fmt(r.A.parts.w, 1), fmt(r.B.parts.w, 1)],
+          ['Odsadzone w stadzie rocznie', fmt(b.n * r.A.parts.w), fmt(b.n * r.B.parts.w)],
+          ['Nadwyżka na lochę, zł', fmt(r.A.parts.margin), fmt(r.B.parts.margin)],
+          ['Nadwyżka roczna po koszcie zmiany, zł', fmt(year(r.A.annual)), fmt(year(r.B.annual))]
+        ];
+      },
+      beFmt: function (b, be) {
+        return [
+          ['Żywo urodzone w miocie, więcej o', be.dLb == null ? 'poza zasięgiem' : fmt(ceilTo(be.dLb, 0.01), 2) + ' szt.'],
+          ['Upadki prosiąt niższe o', be.dMort == null ? 'poza zasięgiem (dziś ' + fmt(b.mort, 1) + '%)' : fmt(ceilTo(be.dMort, 0.1), 1) + ' pkt proc.'],
+          ['Mioty od lochy rocznie, więcej o', be.dLsy == null ? 'poza zasięgiem' : fmt(ceilTo(be.dLsy, 0.01), 2)],
+          ['Koszt leków na lochę niższy o', be.dVet == null ? 'poza zasięgiem (dziś ' + fmt(b.vet) + ' zł)' : fmt(ceilTo(be.dVet, 1)) + ' zł']
+        ];
+      },
+      ind: function (b, r) {
+        return [['Żywo urodzone w miocie', r.A.lb, 1], ['Mioty od lochy rocznie', r.A.lsy, 2], ['Upadki prosiąt, %', r.A.mort, 1], ['Odsadzone od lochy rocznie', r.A.parts.w, 1]];
+      },
+      ranges: [['lsy', 1.8, 2.6, 'mioty od lochy rocznie'], ['lb', 9, 20, 'żywo urodzone w miocie'], ['mort', 3, 30, 'upadki prosiąt']],
+      sens: function (b) { return [['Wartość prosięcia niższa o 10%', Object.assign({}, b, { value: b.value * 0.9 })]]; },
+      explain: function (b) {
+        var surv = 1 - b.mort / 100, v = b.value - b.cPig, tail = ' × ' + fmt(b.n) + ' loch × ' + fmt(v, 2) + ' zł (wartość prosięcia minus jego koszt zmienny)';
+        var dm = Math.min(1, b.mort), dv = Math.min(10, b.vet);
+        return [
+          ['+0,1 żywo urodzonego', '0,1 × ' + fmt(b.lsy, 2) + ' miotu × ' + fmt(100 * surv, 1) + '% przeżywalności' + tail, 0.1 * b.lsy * surv * b.n * v],
+          ['−' + fmt(dm, 1) + ' pkt proc. upadków', fmt(b.lb, 1) + ' prosięcia × ' + fmt(b.lsy, 2) + ' miotu × ' + fmt(dm, 1) + ' pkt proc.' + tail, b.lb * b.lsy * dm / 100 * b.n * v],
+          ['+0,05 miotu', '0,05 × ' + fmt(b.lb, 1) + ' prosięcia × ' + fmt(100 * surv, 1) + '% przeżywalności' + tail, 0.05 * b.lb * surv * b.n * v],
+          ['−' + fmt(dv) + ' zł leków', fmt(dv) + ' zł × ' + fmt(b.n) + ' loch', dv * b.n]
+        ];
+      },
+      evidence: function (b) {
+        var worth = (b.n > 0 && b.value > 0) ? ' W tym stadzie taki wzrost byłby wart około ' + zlY(1.1 * b.n * (b.value - b.cPig)) + ' rocznie.' : '';
+        return { fill: null, html: '<p><strong>Co obserwowano w badaniach.</strong> W 61 stadach flamandzkich po wdrożeniu planów profilaktyki liczba prosiąt odsadzonych od lochy rocznie wzrosła o 1,1, a zużycie antybiotyków u zwierząt hodowlanych spadło o 32% (<a href="https://pubmed.ncbi.nlm.nih.gov/27362766/">Postma i in. 2017</a>).' + worth + '</p><p>To średnia z wielu stad. Nie jest prognozą dla jednego gospodarstwa.</p>' };
+      },
+      vetLine: function (b, r) { return 'Leki i weterynaria: ' + fmt(b.vet) + ' zł na lochę rocznie' + (r.A.parts.cost > 0 ? ', ' + fmt(100 * r.A.parts.vet / r.A.parts.cost, 1) + '% wpisanych kosztów' : ''); }
+    };
+  }
+  var ST = { tucz: growStage('tucz'), odchow: growStage('odchow'), lochy: sowStage() };
+  function cur() { return ST[state.stage]; }
+
+  /* ---------- stan ---------- */
+  var state;
+  function blankStage(ad) {
+    var base = {}, change = { name: '', oneOff: '', years: '5' };
+    ad.baseKeys.forEach(function (k) { base[k] = ''; });
+    if (ad.grow) { base.refill = false; base.emptyDays = '7'; }
+    change[ad.costKey] = '';
+    ad.effects.forEach(function (e) { change[e[0]] = ''; });
+    if (ad.id === 'tucz') { change.lungFrom = ''; change.lungTo = ''; }
+    return { base: base, change: change };
+  }
+  function blank() {
+    var st = {};
+    STAGES.forEach(function (id) { st[id] = blankStage(ST[id]); });
+    return { v: 2, ex: false, tab: 'stado', stage: 'tucz', st: st,
+      assump: { k: '50', fm: '', lung: '3,7' },
+      batch: { name: '', n: '', days: '', rows: [{ reason: 'resp', animals: '', days: '', mode: 'group', week: '' }] },
+      check: {}, pick: {}, farm: '', snap: null, bio: { ext: '', int: '' } };
+  }
+  function example() {
+    var s = blank();
+    s.ex = true;
+    var t = s.st.tucz, o = s.st.odchow, l = s.st.lochy;
+    Object.assign(t.base, { n: '1000', wi: '30', wo: '120', adg: '850', fcr: '2,80', mort: '3,0', price: '4,80', feedPrice: '1150', weaner: '200', vet: '18', dayCost: '0,40' });
+    Object.assign(t.change, { name: 'Szczepienie i poprawa wentylacji', costPerPig: '3', oneOff: '10000', years: '5', dAdg: '5,9', dFcr: '', dMort: '0,6', dVet: '3' });
+    Object.assign(o.base, { n: '2600', wi: '7', wo: '30', adg: '430', fcr: '1,70', mort: '2,5', exitValue: '200', feedPrice: '1700', weaner: '100', vet: '10', dayCost: '0,15', emptyDays: '5' });
+    Object.assign(o.change, { name: 'Lepsze warunki odsadzenia', costPerPig: '1', oneOff: '8000', years: '5', dAdg: '10', dFcr: '', dMort: '0,5', dVet: '2' });
+    Object.assign(l.base, { n: '100', lsy: '2,30', lb: '13,5', mort: '13', value: '100', cPig: '25', feedKg: '1200', feedPrice: '1100', vet: '150', other: '400' });
+    Object.assign(l.change, { name: 'Nadzór nad porodami i siara', costPerUnit: '40', oneOff: '', years: '5', dLb: '', dMort: '2', dLsy: '', dVet: '10' });
+    s.batch = { name: 'Tucz, wstawienie wrześniowe', n: '500', days: '106', rows: [
+      { reason: 'resp', animals: '500', days: '5', mode: 'group', week: '3' },
+      { reason: 'resp', animals: '30', days: '3', mode: 'ind', week: '5' },
+      { reason: 'other', animals: '12', days: '3', mode: 'ind', week: '9' }
+    ] };
+    s.check = { 8: 'fix', 23: 'fix', 32: 'fix', 27: 'ok', 28: 'ok', 2: 'fix' };
+    s.pick = { 8: true, 23: true };
+    return s;
+  }
+  function merge(s) {
+    var b = blank();
+    if (s && s.v === 1 && s.base) { s = { v: 2, st: { tucz: { base: s.base, change: s.change } }, assump: s.assump, batch: s.batch, check: s.check, pick: s.pick, farm: s.farm, ex: s.ex, tab: s.tab }; }
+    if (!s || s.v !== 2) return null;
+    STAGES.forEach(function (id) {
+      var src = s.st && s.st[id];
+      if (!src) return;
+      ['base', 'change'].forEach(function (part) {
+        for (var f in b.st[id][part]) if (src[part] && src[part][f] !== undefined && src[part][f] !== null) b.st[id][part][f] = typeof b.st[id][part][f] === 'boolean' ? !!src[part][f] : String(src[part][f]);
+      });
+    });
+    ['k', 'fm', 'lung'].forEach(function (f) { if (s.assump && s.assump[f] != null) b.assump[f] = String(s.assump[f]); });
+    if (s.batch) {
+      ['name', 'n', 'days'].forEach(function (f) { if (s.batch[f] != null) b.batch[f] = String(s.batch[f]); });
+      if (Array.isArray(s.batch.rows)) {
+        b.batch.rows = s.batch.rows.map(function (r) {
+          return { reason: REASON[r.reason] ? r.reason : 'other', animals: String(r.animals == null ? '' : r.animals), days: String(r.days == null ? '' : r.days), mode: r.mode === 'group' ? 'group' : 'ind', week: String(r.week == null ? '' : r.week) };
+        });
+      }
+    }
+    var id;
+    if (s.check) for (id in s.check) if (ITEM[id] && (s.check[id] === 'ok' || s.check[id] === 'fix')) b.check[id] = s.check[id];
+    if (s.pick) for (id in s.pick) if (ITEM[id] && s.pick[id]) b.pick[id] = true;
+    b.farm = s.farm ? String(s.farm) : '';
+    if (s.bio) { b.bio.ext = s.bio.ext == null ? '' : String(s.bio.ext); b.bio.int = s.bio.int == null ? '' : String(s.bio.int); }
+    if (s.snap && Array.isArray(s.snap.rows)) b.snap = { date: String(s.snap.date || ''), stage: STAGES.indexOf(s.snap.stage) >= 0 ? s.snap.stage : 'tucz',
+      rows: s.snap.rows.map(function (r) { return [String(r[0]), Number(r[1]), Number(r[2]) || 0]; }) };
+    b.ex = !!s.ex;
+    b.tab = TABS.indexOf(s.tab) >= 0 ? s.tab : 'stado';
+    b.stage = STAGES.indexOf(s.stage) >= 0 ? s.stage : 'tucz';
+    return b;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* pamięć przeglądarki niedostępna */ } }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY) || localStorage.getItem('rzs-v1');
+      if (raw) return merge(JSON.parse(raw));
+    } catch (e) { /* pamięć przeglądarki niedostępna */ }
+    return null;
+  }
+  function setPath(path, val) {
+    var p = path.split('.'), o = state;
+    for (var i = 0; i < p.length - 1; i++) o = o[p[i]];
+    o[p[p.length - 1]] = val;
+  }
+  function getPath(path) {
+    var p = path.split('.'), o = state;
+    for (var i = 0; i < p.length && o != null; i++) o = o[p[i]];
+    return o;
+  }
+  function fillInputs() {
+    var els = document.querySelectorAll('[data-bind]');
+    for (var i = 0; i < els.length; i++) {
+      var v = getPath(els[i].getAttribute('data-bind'));
+      if (els[i].type === 'checkbox') els[i].checked = !!v; else els[i].value = v == null ? '' : v;
+    }
+  }
+  function check(ad, b) {
+    var missing = [];
+    ad.req.forEach(function (r) { if (!(b[r[0]] > 0)) missing.push(r[1]); });
+    if (!(b.mort >= 0 && b.mort < 100)) missing.push('upadki (0–99%)');
+    var other = ad.other(b);
+    return { ok: !missing.length && !other.length, missing: missing, other: other };
+  }
+  function readChange(ad) {
+    var c = state.st[ad.id].change, y = P(c.years), ch = { oneOff: Z(c.oneOff), years: y > 0 ? y : 1 };
+    ch[ad.costKey] = Z(c[ad.costKey]);
+    ad.effects.forEach(function (e) { ch[e[0]] = Z(c[e[0]]); });
+    return ch;
+  }
+  function readSignal() {
+    var bt = state.batch;
+    var rows = bt.rows.map(function (r) { return { reason: r.reason, animals: Z(r.animals), days: Z(r.days), mode: r.mode, week: Z(r.week) }; });
+    return { n: P(bt.n), days: P(bt.days), res: Model.signal(Z(bt.n), Z(bt.days), rows) };
+  }
+
+  /* ---------- pola formularza zależne od etapu ---------- */
+  function fieldHtml(path, f) {
+    var id = 'f-' + path.replace(/\./g, '-') + '-' + f[0];
+    return '<div class="field' + (f[4] ? ' wide' : '') + '"><label for="' + id + '">' + esc(f[1]) + '</label><div class="inp"><input id="' + id + '" data-bind="' + path + '.' + f[0] +
+      '" inputmode="' + (f[3] || 'decimal') + '" autocomplete="off"><span class="u">' + esc(f[2]) + '</span></div></div>';
+  }
+  function stepHtml(path, e) {
+    var id = 'f-' + path.replace(/\./g, '-') + '-' + e[0];
+    var btn = function (sign, label) {
+      return '<button type="button" class="sb" data-act="step" data-for="' + id + '" data-step="' + (sign * e[3]) + '" data-dec="' + e[4] + '" aria-label="' + label + '">' + (sign < 0 ? '−' : '+') + '</button>';
+    };
+    return '<div class="field wide"><label for="' + id + '">' + esc(e[1]) + '</label><div class="stepper">' + btn(-1, 'Mniej') +
+      '<div class="inp"><input id="' + id + '" data-bind="' + path + '.' + e[0] + '" inputmode="decimal" autocomplete="off"><span class="u">' + esc(e[2]) + '</span></div>' + btn(1, 'Więcej') + '</div></div>';
+  }
+  function renderStage() {
+    var ad = cur(), bp = 'st.' + ad.id + '.base', cp = 'st.' + ad.id + '.change';
+    var bs = document.querySelectorAll('button[data-act="stage"]');
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(bs[i].getAttribute('data-stage') === ad.id));
+    var h = ad.groups.map(function (g) {
+      return '<h2>' + esc(g.title) + '</h2><div class="fields">' + g.fields.map(function (f) { return fieldHtml(bp, f); }).join('') + '</div>';
+    }).join('');
+    if (ad.grow) {
+      h += '<label class="chk" for="b-refill"><input type="checkbox" id="b-refill" data-bind="' + bp + '.refill"><span>Krótszy okres pozwala wstawić więcej sztuk w roku. Zaznacz, jeśli produkcję ogranicza liczba stanowisk, a nie dostępność zwierząt.</span></label>' +
+        '<div class="fields" id="empty-wrap">' + fieldHtml(bp, ['emptyDays', 'Przerwa między cyklami', 'dni', 'numeric']) + '</div>';
+    }
+    $('b-fields').innerHTML = h;
+    $('c-fields').innerHTML =
+      '<div class="fields"><div class="field wide"><label for="c-name">Co ma się zmienić</label><input class="txt" id="c-name" data-bind="' + cp + '.name" autocomplete="off" placeholder="np. szczepienie, wentylacja, opieka przy porodzie"></div></div>' +
+      '<h3>Koszt</h3><div class="fields">' + fieldHtml(cp, ad.costField) + fieldHtml(cp, ['oneOff', 'Inwestycja jednorazowa', 'zł']) + fieldHtml(cp, ['years', 'Inwestycja rozłożona na', 'lat', 'numeric']) + '</div>' +
+      '<h3>Spodziewany efekt</h3><p class="lead">Ostrożny szacunek, najlepiej uzgodniony z lekarzem weterynarii opiekującym się stadem.</p>' +
+      '<div class="fields">' + ad.effects.map(function (e) { return stepHtml(cp, e); }).join('') + '</div>';
+    $('lung').hidden = ad.id !== 'tucz';
+    $('stage-name').textContent = ad.name;
+    fillInputs();
+  }
+
+  /* ---------- krok 1 ---------- */
+  function bars(items) {
+    var max = 0;
+    items.forEach(function (it) { max = Math.max(max, Math.abs(it.v)); });
+    return items.map(function (it) {
+      var w = max > 0 ? Math.max(1, Math.round(100 * Math.abs(it.v) / max)) : 0;
+      return '<div class="val"><div class="val-h"><span>' + esc(it.label) + '</span><strong>' + esc(it.text) + '</strong></div>' +
+        '<div class="bar"><i class="' + (it.v < 0 ? 'neg' : '') + '" style="width:' + w + '%"></i></div></div>';
+    }).join('');
+  }
+  function leverValues(ad, b, a) {
+    return ad.levers.map(function (l) {
+      var ch = {}; ch[l.key] = Math.min(l.step, ad.cap(b, l.key));
+      return ad.run(b, a, ch).net;
+    });
+  }
+  function rowsHtml(rows) {
+    return rows.map(function (x) { return '<div class="row"><span>' + esc(x[0]) + '</span><strong' + (x[2] ? ' class="bad"' : '') + '>' + esc(x[1]) + '</strong></div>'; }).join('');
+  }
+  function paintStado(ad, b, a, v) {
+    $('ex-banner').hidden = !state.ex;
+    var ew = $('empty-wrap'); if (ew) ew.hidden = !state.st[ad.id].base.refill;
+    $('a-fm').placeholder = isFinite(a.fmAuto) ? fmt(a.fmAuto, 2) : '';
+    if (!v.ok) {
+      var h = '<p><strong>Uzupełnij dane, żeby zobaczyć wynik.</strong></p>';
+      if (v.missing.length) h += '<p>Brakuje: ' + esc(v.missing.join(', ')) + '.</p>';
+      v.other.forEach(function (t) { h += '<p>' + esc(t) + '</p>'; });
+      $('b-msg').innerHTML = h; $('b-msg').hidden = false; $('b-out').hidden = true; $('b-warn').hidden = true;
+      return null;
+    }
+    $('b-msg').hidden = true; $('b-out').hidden = false;
+    var r = ad.run(b, a, {}), t = ad.today(b, a, r);
+    $('today').innerHTML = rowsHtml(t.rows);
+    $('today-hint').textContent = t.hint;
+    $('segs-title').textContent = t.segsTitle;
+    var total = 0; t.segs.forEach(function (s) { total += s[1]; });
+    $('stack').innerHTML = total > 0 ? t.segs.map(function (s) { return '<i style="width:' + (100 * s[1] / total).toFixed(2) + '%;background:var(' + s[2] + ')"></i>'; }).join('') : '';
+    $('legend').innerHTML = t.segs.map(function (s) {
+      return '<li><i style="background:var(' + s[2] + ')"></i><span>' + esc(s[0]) + '</span><b>' + fmt(s[1], ad.grow ? 2 : 0) + ' zł</b><em>' + (total > 0 ? fmt(100 * s[1] / total) + '%' : '') + '</em></li>';
+    }).join('');
+    $('stack-note').textContent = t.note;
+    var vals = leverValues(ad, b, a);
+    $('vals').innerHTML = bars(ad.levers.map(function (l, i) {
+      var none = l.key === 'dVet' && ad.noVet(b);
+      return { label: l.label, v: vals[i], text: none ? 'wpisz koszt leków' : zlYs(vals[i]) };
+    }));
+    $('vals-note').textContent = ad.leverNote(b, vals);
+    var odd = [];
+    ad.ranges.forEach(function (g) { var x = b[g[0]]; if (isFinite(x) && (x < g[1] || x > g[2])) odd.push(g[3] + ' (' + fmt(x, x < 10 ? 2 : 0) + ')'); });
+    $('b-warn').hidden = !odd.length;
+    $('b-warn').innerHTML = odd.length ? '<p><strong>Nietypowe wartości.</strong> Sprawdź, czy nie ma pomyłki: ' + esc(odd.join(', ')) + '.</p>' : '';
+    var ex = ad.explain(b, a);
+    $('calc-in').innerHTML = ex
+      ? ex.map(function (x) { return '<p><strong>' + esc(x[0]) + ':</strong> ' + esc(x[1]) + ' = ' + esc(zlY(x[2])) + '</p>'; }).join('')
+      : '<p>Przy zaznaczonej opcji dodatkowych wstawień wartość krótszego okresu obejmuje też większą liczbę sztuk w roku, dlatego rachunku nie da się rozpisać jednym działaniem. Odznacz opcję, żeby zobaczyć rozpisanie.</p>';
+    return { r: r, vals: vals, t: t };
+  }
+
+  /* ---------- krok 2 ---------- */
+  function paintZmiana(ad, b, a, ok) {
+    var c = state.st[ad.id].change;
+    if (ad.id === 'tucz') {
+      var lf = P(c.lungFrom), lt = Z(c.lungTo);
+      var lungG = (lf > 0 && lf > lt) ? a.lung * (lf - lt) : NaN;
+      $('lung-out').textContent = isFinite(lungG)
+        ? 'Szacunkowo ' + fmt(lungG) + ' g wyższego przyrostu dziennie (' + fmt(a.lung, 1) + ' g na każdy 1% płuc). Wynik orientacyjny.'
+        : 'Wpisz oba odsetki. Cel musi być niższy niż stan dzisiejszy.';
+    }
+    var ev = ad.evidence(b);
+    $('evid').innerHTML = ev.html + (ev.fill ? '<div class="actions" style="margin-top:10px"><button type="button" class="btn ghost small" data-act="evidence">Wstaw te wartości jako spodziewany efekt</button></div>' : '');
+    if (!ok) { $('c-msg').hidden = false; $('c-out').hidden = true; return null; }
+    $('c-msg').hidden = true; $('c-out').hidden = false;
+    var ch = readChange(ad), r = ad.run(b, a, ch);
+    var active = ad.effects.filter(function (e) { return ch[e[0]]; });
+    $('c-kicker').textContent = c.name ? 'Wynik netto rocznie: ' + c.name : 'Wynik netto rocznie';
+    $('c-net').textContent = zlYs(r.net);
+    $('c-net').className = 'big ' + (year(r.net) > 0 ? 'good' : year(r.net) < 0 ? 'bad' : '');
+    $('c-gross').textContent = zlYs(r.gross);
+    $('c-costy').textContent = zlY(r.B.cost);
+    $('c-roi-row').hidden = !(r.B.cost > 0);
+    $('c-roi').textContent = r.B.cost > 0 ? fmt(Math.max(0, r.gross) / r.B.cost, 2) + ' zł' : '';
+    $('c-pay-row').hidden = !(ch.oneOff > 0);
+    if (ch.oneOff > 0) {
+      var yearly = r.gross - r.B.costVar;
+      if (yearly > 0) {
+        var months = Math.ceil(12 * ch.oneOff / yearly);
+        $('c-pay').textContent = months <= 240 ? 'po ' + months + ' mies.' : 'po ponad 20 latach';
+      } else { $('c-pay').textContent = 'brak zwrotu'; }
+    }
+    $('cmp').innerHTML = ad.cmp(b, r).map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td>' + x[1] + '</td><td>' + x[2] + '</td></tr>'; }).join('');
+    if (active.length) {
+      $('contrib').innerHTML = bars(active.map(function (e) {
+        var one = {}; one[e[0]] = ch[e[0]];
+        var g = ad.run(b, a, one).net;
+        return { label: ad.contrib[e[0]], v: g, text: zlYs(g) };
+      })) + '<p class="hint">Każda pozycja policzona osobno. Suma może się nieznacznie różnić od korzyści łącznej.</p>';
+    } else {
+      $('contrib').innerHTML = '<p class="hint">Wpisz spodziewany efekt, żeby zobaczyć, z czego składa się korzyść.</p>';
+    }
+    var be = null;
+    if (ch[ad.costKey] > 0 || ch.oneOff > 0) {
+      be = {};
+      ad.effects.forEach(function (e) {
+        be[e[0]] = Model.breakEven(function (x) {
+          var t = { oneOff: ch.oneOff, years: ch.years }; t[ad.costKey] = ch[ad.costKey]; t[e[0]] = x;
+          return ad.run(b, a, t).net;
+        }, ad.max(b, e[0]));
+      });
+      $('be-lead').textContent = 'Koszt zmiany zwróci się, jeśli nastąpi co najmniej jedna z tych popraw, przy pozostałych wskaźnikach bez zmian.';
+      $('be').innerHTML = rowsHtml(ad.beFmt(b, be));
+    } else {
+      $('be-lead').textContent = 'Wpisz koszt zmiany, żeby zobaczyć, jaka poprawa go zwraca.';
+      $('be').innerHTML = '';
+    }
+    var netWith = function (bb, f) {
+      var t = { oneOff: ch.oneOff, years: ch.years }; t[ad.costKey] = ch[ad.costKey];
+      ad.effects.forEach(function (e) { t[e[0]] = ch[e[0]] * f; });
+      return ad.run(bb, a, t).net;
+    };
+    var rob = null;
+    if (active.length) {
+      var rr = [['Połowa spodziewanego efektu', netWith(b, 0.5)]];
+      ad.sens(b).forEach(function (x) { rr.push([x[0], netWith(x[1], 1)]); });
+      $('rob').innerHTML = rr.map(function (x) { return '<div class="row"><span>' + esc(x[0]) + '</span><strong class="' + (year(x[1]) < 0 ? 'bad' : '') + '">' + esc(zlYs(x[1])) + '</strong></div>'; }).join('');
+      if (r.B.cost > 0) {
+        if (r.net < 0) rob = 'Zmiana nie zwraca się nawet przy pełnym spodziewanym efekcie.';
+        else { var fr = Model.breakEven(function (f) { return netWith(b, f); }, 1); rob = 'Zmiana zwraca się, jeśli uda się osiągnąć co najmniej ' + fmt(Math.ceil(100 * fr - 1e-9)) + '% spodziewanego efektu.'; }
+      } else { rob = 'Nie wpisano kosztu zmiany, więc każdy efekt jest korzyścią.'; }
+      $('rob-lead').textContent = rob + ' Wynik netto rocznie w gorszych warunkach:';
+    } else {
+      $('rob').innerHTML = ''; $('rob-lead').textContent = 'Wpisz spodziewany efekt, żeby sprawdzić, jak wynik znosi gorsze warunki.';
+    }
+    return { r: r, ch: ch, be: be, active: active, rob: rob };
+  }
+
+  /* ---------- krok 3 ---------- */
+  function renderRows() {
+    var h = state.batch.rows.map(function (r, i) {
+      var opts = REASONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === r.reason ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+      return '<div class="trow">' +
+        '<div class="field"><label for="r' + i + '-reason">Powód</label><select id="r' + i + '-reason" data-row="reason" data-i="' + i + '">' + opts + '</select></div>' +
+        '<div class="field"><label for="r' + i + '-mode">Sposób</label><select id="r' + i + '-mode" data-row="mode" data-i="' + i + '">' +
+          '<option value="group"' + (r.mode === 'group' ? ' selected' : '') + '>Grupowo</option>' +
+          '<option value="ind"' + (r.mode !== 'group' ? ' selected' : '') + '>Indywidualnie</option></select></div>' +
+        '<div class="field"><label for="r' + i + '-animals">Leczonych zwierząt</label><div class="inp"><input id="r' + i + '-animals" data-row="animals" data-i="' + i + '" inputmode="numeric" autocomplete="off" value="' + esc(r.animals) + '"><span class="u">szt.</span></div></div>' +
+        '<div class="field"><label for="r' + i + '-days">Dni leczenia</label><div class="inp"><input id="r' + i + '-days" data-row="days" data-i="' + i + '" inputmode="numeric" autocomplete="off" value="' + esc(r.days) + '"><span class="u">dni</span></div></div>' +
+        '<div class="field wide"><label for="r' + i + '-week">Tydzień od wstawienia, w którym zaczęto leczenie</label><div class="inp"><input id="r' + i + '-week" data-row="week" data-i="' + i + '" inputmode="numeric" autocomplete="off" value="' + esc(r.week) + '"><span class="u">tydz.</span></div></div>' +
+        '<button type="button" class="del" data-act="del-row" data-i="' + i + '">Usuń to leczenie</button></div>';
+    }).join('');
+    $('rows').innerHTML = h || '<p class="hint">Brak wpisanych leczeń.</p>';
+  }
+  function itemHtml(id) {
+    var st = state.check[id];
+    return '<li class="ci"><p>' + esc(ITEM[id]) + '</p><div class="seg" role="group" aria-label="Ocena punktu">' +
+      '<button type="button" data-act="chk" data-id="' + id + '" data-set="ok" aria-pressed="' + (st === 'ok') + '">W porządku</button>' +
+      '<button type="button" data-act="chk" data-id="' + id + '" data-set="fix" aria-pressed="' + (st === 'fix') + '">Do poprawy</button></div></li>';
+  }
+  var lastSigKey = null;
+  function paintSygnal() {
+    var s = readSignal(), res = s.res, order = [];
+    if (!(s.n > 0 && s.days > 0)) {
+      $('s-msg').innerHTML = '<p><strong>Wpisz liczbę zwierząt w partii i długość okresu.</strong></p>';
+      $('s-msg').hidden = false; $('s-out').hidden = true;
+    } else {
+      $('s-msg').hidden = true; $('s-out').hidden = false;
+      $('s-pct').textContent = fmt(res.pct, 1) + '%';
+      $('s-ad').textContent = fmt(res.treated) + ' z ' + fmt(res.atRisk);
+      $('s-group').textContent = res.treated > 0 ? fmt(res.groupShare) + '%' : 'brak leczeń';
+      REASONS.forEach(function (r) { if (res.by[r.id] > 0) order.push({ id: r.id, v: res.by[r.id] }); });
+      order.sort(function (x, y) { return y.v - x.v; });
+      $('s-by').innerHTML = order.length
+        ? bars(order.map(function (o) { return { label: REASON[o.id].name, v: o.v, text: fmt(100 * o.v / res.treated) + '%' }; }))
+        : '<p class="hint">W tej partii nie wpisano leczeń.</p>';
+      var note = '';
+      if (res.pct > 100) note = 'Sprawdź dane: liczba leczonych zwierząt lub dni przekracza wielkość partii.';
+      else if (order.length) note = 'Najwięcej leczenia: ' + REASON[order[0].id].name.toLowerCase() + ', ' + fmt(100 * order[0].v / res.treated) + '% zwierzęciodni. Od tego obszaru warto zacząć przegląd profilaktyki.';
+      $('s-note').textContent = note;
+      var wk = Object.keys(res.weeks).map(Number).sort(function (x, y) { return x - y; });
+      if (wk.length) {
+        var top = wk[0];
+        wk.forEach(function (w) { if (res.weeks[w] > res.weeks[top]) top = w; });
+        $('s-weeks').innerHTML = bars(wk.map(function (w) { return { label: 'Tydzień ' + w, v: res.weeks[w], text: fmt(100 * res.weeks[w] / res.timed) + '%' }; }));
+        $('s-week-note').textContent = 'Najwięcej leczenia zaczęto w ' + top + '. tygodniu od wstawienia (' + fmt(100 * res.weeks[top] / res.timed) + '% zwierzęciodni).' +
+          (top <= 3 ? ' Leczenie na początku okresu warto wiązać z warunkami wstawienia: źródłem zwierząt, transportem, łączeniem grup, temperaturą i dostępem do wody.' : '') +
+          ' Jeśli ten sam tydzień powtarza się w kolejnych partiach, to stały punkt cyklu, od którego warto zacząć profilaktykę.';
+      } else {
+        $('s-weeks').innerHTML = ''; $('s-week-note').textContent = 'Wpisz tydzień rozpoczęcia leczenia, żeby zobaczyć, w którym miejscu cyklu skupia się leczenie.';
+      }
+    }
+    var key = order.map(function (o) { return o.id; }).join(',');
+    if (key !== lastSigKey) {
+      lastSigKey = key;
+      $('sig-checks').innerHTML = order.length
+        ? order.map(function (o) {
+            return '<h3>' + esc(REASON[o.id].name) + '</h3><ul class="cl">' + REASON[o.id].items.map(itemHtml).join('') + '</ul>';
+          }).join('') + '<p class="hint">Oceny przenoszą się do przeglądu w kroku 4.</p>'
+        : '<p class="hint">Po wpisaniu leczeń pojawi się tu lista punktów profilaktyki związanych z głównym powodem leczenia.</p>';
+    }
+    return s;
+  }
+
+  /* ---------- krok 4 ---------- */
+  function areaCount(a) {
+    var fix = 0, ok = 0;
+    a.items.forEach(function (it) { var st = state.check[it[0]]; if (st === 'fix') fix++; else if (st === 'ok') ok++; });
+    var none = a.items.length - fix - ok, t = [];
+    if (fix) t.push(fix + ' do poprawy');
+    if (ok) t.push(ok + ' w porządku');
+    if (none) t.push(none + ' bez oceny');
+    return t.join(', ');
+  }
+  function renderAreas() {
+    $('areas').innerHTML = AREAS.map(function (a, i) {
+      if (i < 2) return '';
+      return '<details' + (i === 2 ? ' open' : '') + '><summary><span>' + esc(a.name) + '</span><small id="ac-' + i + '"></small></summary>' +
+        '<div class="in"><ul class="cl">' + a.items.map(function (it) { return itemHtml(it[0]); }).join('') + '</ul></div></details>';
+    }).join('');
+  }
+  function syncChecks() {
+    var bs = document.querySelectorAll('button[data-act="chk"]');
+    for (var i = 0; i < bs.length; i++) {
+      bs[i].setAttribute('aria-pressed', String(state.check[bs[i].getAttribute('data-id')] === bs[i].getAttribute('data-set')));
+    }
+    AREAS.forEach(function (a, i) { var el = $('ac-' + i); if (el) el.textContent = areaCount(a); });
+  }
+  function fixList() {
+    var out = [];
+    AREAS.forEach(function (a) { a.items.forEach(function (it) { if (state.check[it[0]] === 'fix') out.push(it[0]); }); });
+    return out;
+  }
+  function renderPicks() {
+    var fx = fixList();
+    Object.keys(state.pick).forEach(function (id) { if (state.check[id] !== 'fix') delete state.pick[id]; });
+    $('picks').innerHTML = fx.map(function (id) {
+      var on = !!state.pick[id];
+      return '<li class="ci"><p>' + esc(ITEM[id]) + '</p><div class="seg"><button type="button" data-act="pick" data-id="' + id + '" aria-pressed="' + on + '">' + (on ? 'Wybrane' : 'Wybierz') + '</button></div></li>';
+    }).join('');
+    var n = Object.keys(state.pick).length;
+    $('picks-note').textContent = !fx.length ? 'W przeglądzie nie zaznaczono jeszcze punktów do poprawy.'
+      : n > 3 ? 'Wybrano ' + n + ' zmian. Im mniej naraz, tym łatwiej ocenić, która zadziałała.'
+      : n ? 'Wybrano: ' + n + '.' : 'Punktów do poprawy: ' + fx.length + '. Wybierz te, od których zaczniesz.';
+  }
+  function paintSnap(ad, st, b) {
+    var sn = state.snap;
+    $('snap-del').hidden = !sn;
+    if (!sn) { $('snap').innerHTML = '<p class="hint">Nie zapisano jeszcze punktu wyjścia.</p>'; return; }
+    var same = sn.stage === ad.id, now = (same && st) ? ad.ind(b, st.r) : [];
+    $('snap').innerHTML = '<table class="cmp"><thead><tr><th scope="col">' + esc(ST[sn.stage].name) + '</th><th scope="col">' + esc(sn.date) + '</th><th scope="col">Teraz</th></tr></thead><tbody>' +
+      sn.rows.map(function (x, i) {
+        return '<tr><td>' + esc(x[0]) + '</td><td>' + fmt(x[1], x[2]) + '</td><td>' + (now[i] ? fmt(now[i][1], now[i][2]) : 'brak') + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      (same ? '' : '<p class="hint">Punkt wyjścia dotyczy etapu: ' + esc(ST[sn.stage].name.toLowerCase()) + '. Wybierz ten etap w kroku 1, żeby porównać.</p>');
+  }
+  function summary(ad, st, zm, sg, b) {
+    var L = [];
+    L.push('PLAN ZDROWIA STADA, ' + today());
+    if (state.farm) L.push('Gospodarstwo: ' + state.farm);
+    L.push('');
+    if (st) {
+      L.push('PUNKT WYJŚCIA (' + ad.name.toLowerCase() + ')');
+      ad.ind(b, st.r).forEach(function (x) { L.push(x[0].replace(/, ([^,]+)$/, '') + ': ' + fmt(x[1], x[2]) + (/, ([^,]+)$/.test(x[0]) ? ' ' + x[0].match(/, ([^,]+)$/)[1] : '')); });
+      L.push(ad.vetLine(b, st.r));
+      L.push('');
+      L.push('ILE JEST WARTE W TYM STADZIE (rocznie)');
+      ad.levers.forEach(function (l, i) { L.push(l.short + ': ' + zlY(st.vals[i])); });
+      L.push('');
+    }
+    if (sg && sg.n > 0 && sg.days > 0 && sg.res.treated > 0) {
+      var res = sg.res, top = null;
+      REASONS.forEach(function (r) { if (res.by[r.id] > 0 && (!top || res.by[r.id] > res.by[top])) top = r.id; });
+      L.push('LECZENIE' + (state.batch.name ? ' (' + state.batch.name + ')' : ''));
+      L.push('Dni pod leczeniem: ' + fmt(res.pct, 1) + '%');
+      L.push('Udział leczenia grupowego: ' + fmt(res.groupShare) + '%');
+      if (top) L.push('Główny powód: ' + REASON[top].name.toLowerCase() + ' (' + fmt(100 * res.by[top] / res.treated) + '%)');
+      L.push('');
+    }
+    var be = P(state.bio.ext), bi = P(state.bio.int);
+    if (isFinite(be) || isFinite(bi)) {
+      L.push('BIOASEKURACJA (Biocheck.UGent)');
+      if (isFinite(be)) L.push('Zewnętrzna: ' + fmt(be) + '%');
+      if (isFinite(bi)) L.push('Wewnętrzna: ' + fmt(bi) + '%');
+      L.push('');
+    }
+    var name = state.st[ad.id].change.name;
+    if (zm && (name || zm.r.B.cost > 0 || zm.active.length)) {
+      L.push('PLANOWANA ZMIANA' + (name ? ': ' + name : ''));
+      L.push('Koszt rocznie: ' + zlY(zm.r.B.cost));
+      zm.active.forEach(function (e) { L.push('Spodziewany efekt: ' + e[1].toLowerCase() + ' ' + fmt(zm.ch[e[0]], e[4]) + (e[2] ? ' ' + e[2] : '')); });
+      L.push('Wynik netto rocznie: ' + zlYs(zm.r.net));
+      if (zm.rob && zm.r.B.cost > 0) L.push(zm.rob);
+      if (zm.be) {
+        L.push('Koszt zwraca się przy jednej z popraw:');
+        ad.beFmt(b, zm.be).forEach(function (x) { L.push('  ' + x[0].toLowerCase() + ' ' + x[1]); });
+      }
+      L.push('');
+    }
+    var fx = fixList(), picked = fx.filter(function (id) { return state.pick[id]; });
+    if (picked.length) {
+      L.push('ZMIANY NA NAJBLIŻSZY CYKL');
+      picked.forEach(function (id, i) { L.push((i + 1) + '. ' + ITEM[id]); });
+      L.push('');
+    }
+    var rest = fx.filter(function (id) { return !state.pick[id]; });
+    if (rest.length) {
+      L.push('POZOSTAŁE PUNKTY DO POPRAWY');
+      rest.forEach(function (id) { L.push('- ' + ITEM[id]); });
+      L.push('');
+    }
+    L.push('Wyniki sprawdzić po jednym lub dwóch cyklach. Rozpoznanie i leczenie: lekarz weterynarii.');
+    return L.join('\n');
+  }
+
+  /* ---------- całość ---------- */
+  var last = {};
+  function update() {
+    var ad = cur(), b = ad.read(state.st[ad.id].base), v = check(ad, b), a = ad.assump(b);
+    var st = paintStado(ad, b, a, v);
+    var zm = paintZmiana(ad, b, a, v.ok);
+    var sg = paintSygnal();
+    syncChecks();
+    renderPicks();
+    paintSnap(ad, st, b);
+    var be = P(state.bio.ext), bi = P(state.bio.int), bt = 'Średnia w bazie ankiety dla chlewni wynosiła 72% dla bioasekuracji zewnętrznej i 59% dla wewnętrznej (stan na 2020 r.).';
+    var cmpTxt = function (x, avg, name) { var d = Math.round(x - avg); return name + ' ' + (d === 0 ? 'równa średniej' : Math.abs(d) + ' pkt proc. ' + (d > 0 ? 'powyżej' : 'poniżej') + ' średniej'); };
+    if (isFinite(be) || isFinite(bi)) {
+      var parts = [];
+      if (isFinite(be)) parts.push(cmpTxt(be, 72, 'zewnętrzna'));
+      if (isFinite(bi)) parts.push(cmpTxt(bi, 59, 'wewnętrzna'));
+      bt += ' To gospodarstwo: ' + parts.join(', ') + '.';
+    }
+    $('bio-note').textContent = bt;
+    $('sum').value = summary(ad, st, zm, sg, b);
+    last = { st: st, b: b, ad: ad };
+  }
+  function changed() { save(); update(); }
+  function show(tab, scroll) {
+    if (TABS.indexOf(tab) < 0) tab = 'stado';
+    state.tab = tab;
+    TABS.forEach(function (t) {
+      $('p-' + t).hidden = t !== tab;
+      $('t-' + t).setAttribute('aria-selected', String(t === tab));
+    });
+    if (scroll) window.scrollTo(0, 0);
+  }
+  function resetTo(s) {
+    state = s;
+    lastSigKey = null;
+    renderStage(); renderRows(); renderAreas();
+    changed();
+  }
+  function importText(txt) {
+    var msg = $('io-msg');
+    try {
+      var s = merge(JSON.parse(txt));
+      if (!s) throw new Error('format');
+      s.ex = false;
+      resetTo(s); show('stado', true);
+      msg.textContent = 'Dane wczytane.';
+    } catch (e) { msg.textContent = 'To nie są dane zapisane z tej aplikacji.'; }
+  }
+
+  document.addEventListener('input', function (e) {
+    var t = e.target, bind = t.getAttribute && t.getAttribute('data-bind'), row = t.getAttribute && t.getAttribute('data-row');
+    if (bind) { setPath(bind, t.type === 'checkbox' ? t.checked : t.value); changed(); }
+    else if (row) { state.batch.rows[+t.getAttribute('data-i')][row] = t.value; changed(); }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.id !== 'io-file' || !t.files || !t.files[0]) return;
+    var fr = new FileReader();
+    fr.onload = function () { importText(String(fr.result)); t.value = ''; };
+    fr.onerror = function () { $('io-msg').textContent = 'Nie udało się odczytać pliku.'; };
+    fr.readAsText(t.files[0]);
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!t) return;
+    var act = t.getAttribute('data-act');
+    if (act === 'tab') {
+      var tab = t.getAttribute('data-tab');
+      show(tab, true); save();
+      try { if (location.hash !== '#' + tab) location.hash = tab; } catch (err) { /* adres niedostępny */ }
+    } else if (act === 'stage') {
+      state.stage = t.getAttribute('data-stage'); renderStage(); changed();
+    } else if (act === 'step') {
+      var inp = $(t.getAttribute('data-for')), dec = +t.getAttribute('data-dec');
+      var nv = Math.max(0, Z(inp.value) + parseFloat(t.getAttribute('data-step')));
+      inp.value = nv < 1e-9 ? '' : nv.toFixed(dec).replace('.', ',');
+      setPath(inp.getAttribute('data-bind'), inp.value); changed();
+    } else if (act === 'lung') {
+      var c = state.st.tucz.change, a = ST.tucz.assump(ST.tucz.read(state.st.tucz.base)), lf = P(c.lungFrom), lt = Z(c.lungTo);
+      if (lf > 0 && lf > lt) { c.dAdg = String(Math.round(a.lung * (lf - lt))); fillInputs(); changed(); }
+    } else if (act === 'add-row') {
+      state.batch.rows.push({ reason: 'resp', animals: '', days: '', mode: 'group', week: '' }); renderRows(); changed();
+    } else if (act === 'del-row') {
+      state.batch.rows.splice(+t.getAttribute('data-i'), 1); renderRows(); changed();
+    } else if (act === 'chk') {
+      var id = t.getAttribute('data-id'), set = t.getAttribute('data-set');
+      if (state.check[id] === set) delete state.check[id]; else state.check[id] = set;
+      changed();
+    } else if (act === 'pick') {
+      var pid = t.getAttribute('data-id');
+      if (state.pick[pid]) delete state.pick[pid]; else state.pick[pid] = true;
+      changed();
+    } else if (act === 'snap') {
+      if (last.st) { state.snap = { date: today(), stage: last.ad.id, rows: last.ad.ind(last.b, last.st.r) }; changed(); }
+    } else if (act === 'snap-del') {
+      state.snap = null; changed();
+    } else if (act === 'copy') {
+      var ta = $('sum'), msg = $('copy-msg');
+      var fallback = function () { ta.focus(); ta.select(); msg.textContent = 'Tekst zaznaczony. Skopiuj go ręcznie.'; };
+      try { navigator.clipboard.writeText(ta.value).then(function () { msg.textContent = 'Skopiowano.'; }, fallback); } catch (err) { fallback(); }
+    } else if (act === 'export') {
+      var txt = JSON.stringify(state), io = $('io'), im = $('io-msg');
+      io.value = txt;
+      if (!framed) {
+        try {
+          var d = new Date(), link = document.createElement('a');
+          link.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+          link.download = 'rachunek-zdrowia-stada-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.json';
+          document.body.appendChild(link); link.click(); document.body.removeChild(link);
+          im.textContent = 'Plik z danymi zapisany.';
+        } catch (err) { im.textContent = 'Nie udało się zapisać pliku. Skopiuj tekst z pola poniżej.'; }
+      } else {
+        var fb = function () { io.focus(); io.select(); im.textContent = 'Dane są w polu poniżej. Skopiuj je i wklej do notatki albo wiadomości.'; };
+        try { navigator.clipboard.writeText(txt).then(function () { im.textContent = 'Dane skopiowane. Wklej je do notatki albo wiadomości, żeby je zachować.'; }, fb); } catch (err) { fb(); }
+      }
+    } else if (act === 'import') {
+      importText($('io').value);
+    } else if (act === 'evidence') {
+      var adv = cur(), fill = adv.evidence(adv.read(state.st[adv.id].base)).fill;
+      if (fill) { Object.keys(fill).forEach(function (k) { state.st[adv.id].change[k] = fill[k]; }); fillInputs(); changed(); }
+    } else if (act === 'mine') {
+      state.ex = false; changed();
+    } else if (act === 'example') {
+      resetTo(example()); show('stado', true);
+    } else if (act === 'clear') {
+      if (state.ex || t.getAttribute('data-armed') === '1') {
+        t.removeAttribute('data-armed'); if (t.getAttribute('data-label')) t.textContent = t.getAttribute('data-label');
+        resetTo(blank()); show('stado', true);
+      } else {
+        t.setAttribute('data-armed', '1'); t.setAttribute('data-label', t.textContent); t.textContent = 'Na pewno? Kliknij ponownie';
+        setTimeout(function () { if (t.getAttribute('data-armed') === '1') { t.removeAttribute('data-armed'); t.textContent = t.getAttribute('data-label'); } }, 4000);
+      }
+    }
+  });
+  window.addEventListener('hashchange', function () {
+    var h = location.hash.replace('#', '');
+    if (TABS.indexOf(h) >= 0 && h !== state.tab) { show(h, true); save(); }
+  });
+
+  state = load() || example();
+  var h0 = location.hash.replace('#', '');
+  if (TABS.indexOf(h0) >= 0) state.tab = h0;
+  $('export-btn').textContent = framed ? 'Kopiuj dane do schowka' : 'Zapisz dane do pliku';
+  renderStage(); renderRows(); renderAreas();
+  show(state.tab, false);
+  update();
+})();
+</script>
+</body>
+</html>
