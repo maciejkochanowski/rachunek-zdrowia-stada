@@ -53,7 +53,8 @@ def main(out, pdfs):
              for el in root.iter() if el.tag in ("title", "p", "td", "th", "label", "caption")]
     (out / "R20.txt").write_text("\n".join(p for p in parts if p), encoding="utf-8")
     sources = {r["source_id"]: r for r in csv.DictReader(open(HERE / "sources.csv", encoding="utf-8"))}
-    for sid, name in (("EUSTAT_INA", "apri_ap_ina"), ("EUSTAT_ANO", "apri_ap_anouta")):
+    for sid, name in (("EUSTAT_INA", "apri_ap_ina"), ("EUSTAT_ANO", "apri_ap_anouta"),
+                      ("EUSTAT_PI_OUT", "apri_pi_outa"), ("EUSTAT_PI_IN", "apri_pi_ina")):
         (out / f"{name}.json").write_bytes(get(sources[sid]["retrieval"]))
     if pdfs:
         for sid in ("CT16", "RG16", "S19", "RD20"):

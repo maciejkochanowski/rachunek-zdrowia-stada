@@ -9,6 +9,7 @@ monotone in each coordinate attains its minimum and maximum over a box at corner
 bounds are the extremes over the 8 corners (docs/METHODS.md, section 3). The one case not
 covered is the feed clamp max(0, F_B) becoming active; `bounds` reports it.
 """
+import copy
 import itertools
 
 from . import model
@@ -142,3 +143,48 @@ def ladder(b, a, change, user_theta=None, spec=None):
         bd = bounds(b, a, change, box)
         out.append({"id": rid, "box": box, **bd, **decide(bd["L"], bd["U"]), **thresholds(bd["G_L"], bd["G_U"])})
     return out
+
+
+def support_at(c, spec=None):
+    """Supports widened from the quartile hull by c times the larger interquartile range, clipped at physical limits."""
+    s = spec or load()
+    ev, lim = s["evidence"]["minapig_finishing"], s["ladder"]["support_breakdown"]["physical_limits"]
+    out = {}
+    for v in ("adg", "mort", "fcr"):
+        e = ev[v]
+        iqr = max(e["before"][2] - e["before"][0], e["after"][2] - e["after"][0])
+        lo = min(e["before"][0], e["after"][0]) - c * iqr
+        hi = max(e["before"][2], e["after"][2]) + c * iqr
+        if lim[v][0] is not None:
+            lo = max(lim[v][0], lo)
+        if lim[v][1] is not None:
+            hi = min(lim[v][1], hi)
+        out[v] = [lo, hi]
+    return out
+
+
+def r4_box_with_support(support, spec=None):
+    s = copy.deepcopy(spec or load())
+    s["ladder"]["support"] = dict(s["ladder"]["support"], **support)
+    boxes = rung_boxes(s)
+    return boxes[list(boxes)[-1]]
+
+
+def r4_breakdown(b, a, change, spec=None):
+    """Decision of R4 at the quartile hull, the first c at which it changes, and at the conventional fences."""
+    s = spec or load()
+    g0, g1, gs = value(s["ladder"]["support_breakdown"]["c_grid"])
+
+    def at(c):
+        sup = support_at(c, s)
+        bd = bounds(b, a, change, r4_box_with_support(sup, s))
+        return {"c": c, "L": bd["L"], "U": bd["U"], "decision": decide(bd["L"], bd["U"])["decision"], "support": sup}
+
+    base, flip = at(g0), None
+    for i in range(1, round((g1 - g0) / gs) + 1):
+        r = at(round((g0 + i * gs) * 1e6) / 1e6)
+        if r["decision"] != base["decision"]:
+            flip = r
+            break
+    return {"at_hull": base, "first_change": flip,
+            "conventions": [at(c) for c in value(s["ladder"]["support_breakdown"]["conventions"])]}

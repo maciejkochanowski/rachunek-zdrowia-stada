@@ -110,25 +110,22 @@ var Engine = (function () {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  function triSym(u, half) {
-    var a = 1 - half, b = 1 + half, c = 1;
-    return u < 0.5 ? a + Math.sqrt(u * (b - a) * (c - a)) : b - Math.sqrt((1 - u) * (b - a) * (b - c));
-  }
   function percentile(s, q) {
     var n = s.length, pos = q * (n - 1), lo = Math.floor(pos);
     if (lo >= n - 1) return s[n - 1];
     return s[lo] + (pos - lo) * (s[lo + 1] - s[lo]);
   }
-  function draws(n, seed, half) {
-    var rng = mulberry32(seed), out = [];
-    for (var i = 0; i < n; i++) { var fp = triSym(rng(), half); var ff = triSym(rng(), half); out.push([fp, ff]); }
+  /* Bootstrap of observed annual price changes: one pair (live pig, feed) per draw */
+  function draws(n, seed, pairs) {
+    var rng = mulberry32(seed), out = [], m = pairs.length;
+    for (var i = 0; i < n; i++) out.push(pairs[Math.floor(rng() * m)]);
     return out;
   }
   function sortNum(x) { return x.slice().sort(function (p, q) { return p - q; }); }
-  function simulate(b, a, change, userTheta, boxes, n, seed, half) {
+  function simulate(b, a, change, userTheta, boxes, n, seed, pairs) {
     var nb0 = [], per = {};
     boxes.forEach(function (r) { per[r.id] = { L: [], U: [], adopt: 0, dominant: 0, dominated: 0 }; });
-    draws(n, seed, half).forEach(function (d) {
+    draws(n, seed, pairs).forEach(function (d) {
       var bb = Object.assign({}, b, { price: b.price * d[0], feedPrice: b.feedPrice * d[1] });
       if (userTheta) nb0.push(Model.run(bb, a, withTheta(change, userTheta)).net);
       boxes.forEach(function (r) {
@@ -151,6 +148,35 @@ var Engine = (function () {
                     share_adopt: st.adopt / n, share_dominant: st.dominant / n, share_dominated: st.dominated / n };
     });
     return res;
+  }
+
+  /* Sensitivity of R4 to its support: supports widened from the quartile hull by c x the larger IQR */
+  function supportAt(S, c) {
+    var ev = S.evidence.minapig_finishing, lim = S.ladder.support_breakdown.physical_limits, out = {};
+    ['adg', 'mort', 'fcr'].forEach(function (v) {
+      var e = ev[v], iqr = Math.max(e.before[2] - e.before[0], e.after[2] - e.after[0]);
+      var lo = Math.min(e.before[0], e.after[0]) - c * iqr, hi = Math.max(e.before[2], e.after[2]) + c * iqr;
+      if (lim[v][0] !== null) lo = Math.max(lim[v][0], lo);
+      if (lim[v][1] !== null) hi = Math.min(lim[v][1], hi);
+      out[v] = [lo, hi];
+    });
+    return out;
+  }
+  function r4BoxWithSupport(S, support) {
+    var S2 = JSON.parse(JSON.stringify(S));
+    S2.ladder.support = Object.assign({}, S2.ladder.support, support);
+    var rows = rungBoxes(S2);
+    return rows[rows.length - 1].box;
+  }
+  function r4Breakdown(S, b, a, change) {
+    var g = val(S.ladder.support_breakdown.c_grid), steps = Math.round((g[1] - g[0]) / g[2]);
+    var at = function (c) { var box = r4BoxWithSupport(S, supportAt(S, c)), bd = bounds(b, a, change, box); return { c: c, L: bd.L, U: bd.U, decision: decide(bd.L, bd.U).decision, support: supportAt(S, c) }; };
+    var base = at(g[0]), flip = null;
+    for (var i = 1; i <= steps; i++) {
+      var c = Math.round((g[0] + i * g[2]) * 1e6) / 1e6, r = at(c);
+      if (r.decision !== base.decision) { flip = r; break; }
+    }
+    return { at_hull: base, first_change: flip, conventions: val(S.ladder.support_breakdown.conventions).map(at) };
   }
 
   /* Antimicrobial use */
@@ -198,7 +224,8 @@ var Engine = (function () {
   }
 
   return { val: val, componentBox: componentBox, rungBoxes: rungBoxes, corners: corners, bounds: bounds, decide: decide,
-           ladder: ladder, mulberry32: mulberry32, triSym: triSym, percentile: percentile, draws: draws, simulate: simulate,
+           ladder: ladder, mulberry32: mulberry32, percentile: percentile, draws: draws, simulate: simulate,
+           supportAt: supportAt, r4Breakdown: r4Breakdown,
            treatmentDays: treatmentDays, herdAmu: herdAmu, reductionInterval: reductionInterval, costPerAvoidedDay: costPerAvoidedDay };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

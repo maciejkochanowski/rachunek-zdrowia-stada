@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.0 (4 December 2026)
+
+Stronger evidence for two assumptions of 2.0.0.
+
+- Price risk from data: bootstrap of 30 observed year-on-year changes (1996 to 2025) of the Polish live-pig and
+  pig-feed price indices (Eurostat `apri_pi_outa`, `apri_pi_ina`), centred on their geometric means. Replaces the
+  assumed independent ±15 % triangular factors, which understated the live-pig price spread by a factor of 2.6 and
+  ignored the correlation of 0.63 between the two prices. `evidence/build_price_changes.py`,
+  `evidence/price_changes_pl.csv`.
+- Sensitivity of rung R4 to its support assumption: decision at the quartile hull, the widening at which it changes,
+  and the decisions at the Tukey fences; shown in the app.
+- Evidence sheet: the price series, and two thesis statements on the MINAPIG economic subset (missing growth data
+  assumed unchanged; growth changes possibly independent of the measures). 47 checked items.
+- Specification 2.1.0; vectors, tests and documents updated.
+
 ## 2.0.0 (4 December 2026)
 
 Research version, published at `v2/` next to v1.1.1; the root address keeps v1.1.1.

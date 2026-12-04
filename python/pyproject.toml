@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rzs"
-version = "2.0.0"
+version = "2.1.0"
 description = "Reference implementation of Rachunek zdrowia stada: pig herd-health partial budget with evidence bounds and minimax regret"
 readme = "README.md"
 requires-python = ">=3.10"

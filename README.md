@@ -12,7 +12,7 @@ Two versions are served from this repository:
   - a ladder of effect ranges derived from the two published multi-herd programmes with production outcomes
     (Flemish programme; MINAPIG), from a point estimate to bounds that use only the reported quartiles;
   - bounds on the annual net benefit, a minimax-regret decision and cost thresholds for each rung;
-  - seeded price risk;
+  - price risk from the year-on-year price changes observed in Poland in 1996 to 2025 (Eurostat);
   - treatment incidence per 100 animal-days by animal group, with AMEG category B share and reference values;
   - the cost per avoided treatment day at programme level, as bounds.
 

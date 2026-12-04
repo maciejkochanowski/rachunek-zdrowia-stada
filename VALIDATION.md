@@ -1,6 +1,7 @@
 # Validation report
 
-Plan frozen in `DESIGN.md` section 5 (approved 4 December 2026). Results of 4 December 2026, specification 2.0.0.
+Plan frozen in `DESIGN.md` section 5 (approved 4 December 2026). Results of 4 December 2026, specification 2.1.0
+(the D1 to D3 results are unchanged from 2.0.0; D4 was rerun on 2.1.0).
 A test with an unresolved input ambiguity is reported as INCONCLUSIVE, not tuned. No herd data of our own were used.
 
 | Test | Result | One-line reason |
@@ -13,7 +14,7 @@ A test with an unresolved input ambiguity is reported as INCONCLUSIVE, not tuned
 | D3a TI implementation | PASS | hand-computed vectors agree to 1e-9 in both implementations |
 | D3b reference values shown to users | PASS | all values and definitions match the sources |
 | D3c national ESUAvet comparison | NOT RUN | Polish ESUAvet pig values not obtained |
-| D4 cross-implementation agreement and v1.1 regression | PASS | 15 383 values, largest difference 4.6e-13 absolute, 3.2e-16 relative |
+| D4 cross-implementation agreement and v1.1 regression | PASS | 15 634 values, largest difference 2.3e-13 absolute, 1.5e-16 relative |
 | D4 properties as frozen | FAIL for two of seven properties | monotonicity in ADG and in mortality does not hold unconditionally; every violation is explained by a stated economic condition |
 
 ## D1a-0: data integrity (PASS)
@@ -87,15 +88,15 @@ predictive distributions. Production and economic outcomes: NOT ESTIMABLE, as de
 - D3b (PASS). Reference values shown to users equal the sources and carry their definitions: EFFORT TI200 DDDvet,
   group treatments, median 9.2 (P10 0.0, P90 46.6, maximum 113.6); purchase data 7.1 (0.2 to 35.6, maximum 96.4);
   MINAPIG TI200d 247.3 (92.7; 451.8) before and 160.2 (59.7; 303.6) after, per 1000 pig-days. Checked by
-  `evidence/verify_extraction.py` (44 of 44 checked items found in the sources) and by
+  `evidence/verify_extraction.py` (47 of 47 checked items found in the sources) and by
   `test_numbers_in_spec_evidence_match_extraction_sheet`.
 - D3c (NOT RUN). ESUAvet use data for Polish pigs were not obtained; no comparison is claimed.
 
 ## D4: two implementations
 
 - Shared vectors (PASS). `tests/vectors/cross_impl.json` (309 growing-stage runs, 56 sow runs, break-even, signal,
-  42 ladders, mulberry32 sequences, triangular inverse CDF, percentiles, a 400-draw price simulation, AMU and
-  programme cases): 15 383 numbers, largest difference 4.6e-13 absolute and 3.2e-16 relative, against the frozen
+  42 ladders, mulberry32 sequences, bootstrap draws, percentiles, a 400-draw price simulation, two R4 sensitivity
+  analyses, AMU and programme cases): 15 634 numbers, largest difference 2.3e-13 absolute and 1.5e-16 relative, against the frozen
   tolerance of 1e-9 relative or 1e-6 PLN absolute. The price generator produces identical sequences.
 - v1.1 regression (PASS). Every hand check of `tests/test.js` runs in `python/tests/test_v11_regression.py`, and
   the values printed by v1.1 are reproduced exactly (net 1452 PLN, break-even fraction 77 %, half effect −1773,
@@ -129,9 +130,23 @@ predictive distributions. Production and economic outcomes: NOT ESTIMABLE, as de
 - K3 not triggered: D1a-1 and D1b are INCONCLUSIVE, not FAIL.
 - K4 not triggered for the example herd (1000 finishers per year, cost 3 PLN per pig plus 10 000 PLN over 5 years):
   R1 and R2 give dominance up to an extra 5515 and 4557 PLN per year; R3 contains zero but minimax regret adopts up to an
-  extra 5562 PLN per year; R4 rejects. The rule is therefore not trivial, but the width of R3 is driven mostly by
+  extra 5562 PLN per year; R4 rejects with the plausibility ranges as support, but adopts with the quartile hull and
+  changes its decision once the support is widened by 0.22 interquartile ranges (specification 2.1.0, METHODS 5a),
+  so R4 carries no decision of its own. The rule is therefore not trivial, but the width of R3 is driven mostly by
   the reporting precision of MINAPIG FCR (±0.1 kg/kg is worth about 20 500 PLN per year in this herd, against 8 100
   for mortality and 2 200 for ADG). Whether K4 holds for other herds depends on their inputs.
+
+## Changes checked in 2.1.0
+
+- Price series: the 30 pairs in `evidence/price_changes_pl.csv` are recomputed from the two Eurostat responses by
+  `verify_extraction.py`, and the spec pairs equal the CSV ratios divided by their geometric means
+  (`test_price_pairs_come_from_the_eurostat_series`). The bootstrap uses every year about equally (30 000 draws:
+  each year between 800 and 1200 times).
+- Example herd, price risk at the user point: 5th to 95th percentile 890 to 2415 PLN per year with observed price
+  changes, against 1100 to 1808 PLN with the ±15 % triangular factors of 2.0.0.
+- R4 sensitivity: the first decision change is checked to be a real change (the decision one grid step earlier
+  equals the decision at the quartile hull), and R4 recomputed with the plausibility ranges as support equals the
+  default R4.
 
 ## How to rerun
 

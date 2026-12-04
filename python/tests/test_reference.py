@@ -67,21 +67,51 @@ def test_mulberry32_known_values():
     assert [g() for _ in range(3)] == [0.4829531970899552, 0.6374676111154258, 0.3480414592195302]
 
 
-def test_triangular_moments():
-    xs = [prices.tri_sym((i + 0.5) / 20000, 0.15) for i in range(20000)]
-    mean = sum(xs) / len(xs)
-    var = sum((x - mean) ** 2 for x in xs) / len(xs)
-    assert mean == pytest.approx(1.0, abs=1e-9)
-    assert var == pytest.approx(0.15 ** 2 / 6, rel=1e-3)  # variance of a symmetric triangular distribution
+def test_price_pairs_come_from_the_eurostat_series():
+    """Spec pairs = observed ratios divided by their geometric means (evidence/price_changes_pl.csv)."""
+    import csv
+    rows = list(csv.DictReader(open(ROOT / "evidence" / "price_changes_pl.csv", encoding="utf-8")))
+    pr = spec.load()["price_risk"]
+    assert len(pr["pairs"]) == len(rows) == 30
+    gp = math.exp(sum(math.log(float(r["live_pig_ratio"])) for r in rows) / len(rows))
+    gf = math.exp(sum(math.log(float(r["pig_feed_ratio"])) for r in rows) / len(rows))
+    for (p, f), r in zip(pr["pairs"], rows):
+        assert p == pytest.approx(float(r["live_pig_ratio"]) / gp, abs=1e-9)
+        assert f == pytest.approx(float(r["pig_feed_ratio"]) / gf, abs=1e-9)
+    assert sum(math.log(p) for p, _ in pr["pairs"]) == pytest.approx(0, abs=1e-8)
+
+
+def test_bootstrap_uses_every_year_about_equally():
+    d = prices.draws(30000, 11, spec.load()["price_risk"]["pairs"])
+    counts = {}
+    for x in d:
+        counts[tuple(x)] = counts.get(tuple(x), 0) + 1
+    assert len(counts) == 30 and min(counts.values()) > 800 and max(counts.values()) < 1200
+
+
+def test_r4_breakdown():
+    b, a = vectors.EX_B, vectors.assumptions(vectors.EX_B)
+    ch = dict(dVet=3, costPerPig=3, oneOff=10000, years=5)
+    r = ladder.r4_breakdown(b, a, ch)
+    assert r["at_hull"]["support"] == {"adg": [714.3, 816.3], "mort": [1.4, 4.2], "fcr": [2.6, 2.8]}
+    if r["first_change"] is not None:
+        c = r["first_change"]["c"]
+        before = ladder.r4_box_with_support(ladder.support_at(round(c - 0.01, 6)))
+        bd = ladder.bounds(b, a, ch, before)
+        assert ladder.decide(bd["L"], bd["U"])["decision"] == r["at_hull"]["decision"]
+    # the default R4 (plausibility ranges) equals R4 computed with those ranges as support
+    sup = spec.load()["ladder"]["support"]
+    assert ladder.r4_box_with_support({k: sup[k] for k in ("adg", "mort", "fcr")}) == ladder.rung_boxes()["R4"]
 
 
 def test_price_risk_mean_matches_linearity():
     """NB is affine in the two prices, so its mean over the draws equals NB at the mean multipliers."""
     b, a = vectors.EX_B, vectors.assumptions(vectors.EX_B)
     ch, th = dict(dVet=3, costPerPig=3, oneOff=10000, years=5), dict(dAdg=5.9, dMort=0.6, dFcr=0)
-    d = prices.draws(4000, 7, 0.15)
+    pairs = spec.load()["price_risk"]["pairs"]
+    d = prices.draws(4000, 7, pairs)
     mp, mf = sum(x for x, _ in d) / len(d), sum(y for _, y in d) / len(d)
-    res = prices.simulate(b, a, ch, th, {}, 4000, 7, 0.15)
+    res = prices.simulate(b, a, ch, th, {}, 4000, 7, pairs)
     direct = model.run(dict(b, price=b["price"] * mp, feedPrice=b["feedPrice"] * mf), a, dict(ch, **th))["net"]
     assert res["R0"]["mean"] == pytest.approx(direct, rel=1e-9, abs=1e-6)
 

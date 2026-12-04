@@ -125,14 +125,17 @@ def build():
 
     v["mulberry32"] = [{"seed": seed, "out": [g() for g in [prices.mulberry32(seed)] for _ in range(25)]}
                        for seed in (0, 1, 20261204, 2 ** 31 - 1, 123456789)]
-    v["tri_sym"] = [{"u": u, "half": h, "out": prices.tri_sym(u, h)} for u in (0, 0.1, 0.25, 0.5, 0.75, 0.999) for h in (0.1, 0.15)]
+    v["draws"] = [{"n": 50, "seed": seed, "out": prices.draws(50, seed, s["price_risk"]["pairs"])} for seed in (1, 20261204)]
     pv = [3.0, 1.0, 2.0, 5.0, 4.0]
     v["percentile"] = [{"x": pv, "q": q, "out": prices.percentile(sorted(pv), q)} for q in (0, 0.05, 0.5, 0.95, 1)]
     boxes = ladder.rung_boxes(s)
     v["simulate"] = [{"b": EX_B, "a": assumptions(EX_B), "ch": dict(dVet=3, costPerPig=3, oneOff=10000, years=5),
-                      "theta": dict(dAdg=5.9, dMort=0.6, dFcr=0), "n": 400, "seed": 20261204, "half": 0.15,
+                      "theta": dict(dAdg=5.9, dMort=0.6, dFcr=0), "n": 400, "seed": 20261204,
                       "out": prices.simulate(EX_B, assumptions(EX_B), dict(dVet=3, costPerPig=3, oneOff=10000, years=5),
-                                             dict(dAdg=5.9, dMort=0.6, dFcr=0), boxes, 400, 20261204, 0.15)}]
+                                             dict(dAdg=5.9, dMort=0.6, dFcr=0), boxes, 400, 20261204, s["price_risk"]["pairs"])}]
+    v["r4_breakdown"] = [{"b": b, "a": assumptions(b), "ch": ch, "out": ladder.r4_breakdown(b, assumptions(b), ch, s)}
+                         for b, ch in [(EX_B, dict(dVet=3, costPerPig=3, oneOff=10000, years=5)),
+                                       (dict(EX_B, refill=True, price=5.5), dict(dVet=1, costPerPig=1, oneOff=0, years=1))]]
 
     cats = {"suckling": {"animal_days": 1200 * 26, "stage_days": 26}, "weaned": {"animal_days": 1150 * 49, "stage_days": 49},
             "fattening": {"animal_days": 1100 * 110, "stage_days": 110}, "sows": {"animal_days": 100 * 365, "stage_days": None}}

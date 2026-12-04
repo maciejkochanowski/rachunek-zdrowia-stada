@@ -9,6 +9,7 @@ redistribute them). Expected names:
     P17.txt C17.txt B22.txt PR24.txt W24.txt    (PubMed abstracts, plain text)
     R20.txt                                     (PMC7050127 article text)
     apri_ap_ina.json apri_ap_anouta.json        (Eurostat API responses, URLs in sources.csv)
+    apri_pi_outa.json apri_pi_ina.json          (Eurostat price indices)
 Use fetch_open_sources.py to create the .txt and .json files.
 
 A quote counts as found if it occurs in the source text after all whitespace is removed
@@ -108,6 +109,25 @@ def main(src_dir):
             checked += 1
             failures += not ok
             print(f"{'OK      ' if ok else 'MISMATCH'} {rid}: source {v}, sheet {row['value']}")
+            continue
+        if check == "pricecsv":
+            import importlib.util
+            spec_ = importlib.util.spec_from_file_location("bpc", HERE / "build_price_changes.py")
+            bpc = importlib.util.module_from_spec(spec_)
+            spec_.loader.exec_module(bpc)
+            files = [src_dir / "apri_pi_outa.json", src_dir / "apri_pi_ina.json"]
+            if not all(f.exists() for f in files):
+                print(f"MISSING  {rid}: apri_pi_outa.json or apri_pi_ina.json not in {src_dir}")
+                continue
+            out_d, in_d = (json.loads(f.read_text(encoding="utf-8")) for f in files)
+            pig, feed = bpc.ratios(out_d, "AM112000"), bpc.ratios(in_d, "AM206230")
+            stored = list(csv.DictReader(open(HERE / "price_changes_pl.csv", encoding="utf-8")))
+            ok = len(stored) == len(set(pig) & set(feed)) and all(
+                abs(pig[int(r["year"])][0] - float(r["live_pig_ratio"])) < 1e-9 and
+                abs(feed[int(r["year"])][0] - float(r["pig_feed_ratio"])) < 1e-9 for r in stored)
+            checked += 1
+            failures += not ok
+            print(f"{'OK      ' if ok else 'MISMATCH'} {rid}: {len(stored)} years recomputed from the Eurostat responses")
             continue
         t = load(sid)
         if t is None:

@@ -1,6 +1,6 @@
 # Methods
 
-Model specification version 2.0.0 (`spec/model-spec.json`). Both implementations read the same specification:
+Model specification version 2.1.0 (`spec/model-spec.json`). Both implementations read the same specification:
 the JavaScript app (`src/model.js` for the v1.1 partial budget, `v2/src/engine.js` for the new layers) and the
 Python reference (`python/rzs`). Every number in the specification has a provenance key into
 `evidence/extraction.csv` or a status (assumption, convention, definition).
@@ -59,6 +59,10 @@ approximations are stated rather than corrected: sample quartiles place approxim
 the herds in each bin (one herd out of about 33 moves a bound by at most (b − a)/33); and the change observed in
 the study herds is applied additively to the user's herd.
 
+In the MINAPIG economic subset FCR was missing in five and ADG in four Belgian farms and both in two French farms;
+the author assumed no change for them, and states that the observed growth changes might have been independent of
+the measures (thesis Chapter 5). This bears on the economics, not on the medians used here.
+
 Only the finishing stage has a ladder. For nursery pigs MINAPIG reports weaner mortality but neither ADG nor FCR,
 and the Flemish DID covers finishers; for sows the Flemish farrowing-index and litter-size DIDs have an
 unresolved unit (extraction rows RG16_FI_DID, RG16_LS_DID). Those stages show only R0.
@@ -93,13 +97,33 @@ share of the one-off cost. Minimax regret is a normative rule for choosing under
 
 ## 5. Price risk
 
-The live price and the feed price are multiplied by independent factors drawn from a symmetric triangular
-distribution on `[1 - h, 1 + h]`, `h = 0.15` (assumption), with 10 000 draws from the 32-bit mulberry32 generator
-seeded with 20261204; JavaScript and Python produce the same sequence bit for bit. For the user point the tool
-reports the 5th, 50th and 95th percentiles of NB and the share of draws with NB < 0. For each rung it reports the
-5th percentile of L, the 95th percentile of U and the share of draws in which minimax regret adopts. Percentiles
-use linear interpolation between order statistics. For a fixed effect, NB is affine in the two prices, so the
-mean over draws equals NB at the mean multipliers (tested).
+Price risk is taken from data, not from an assumed distribution. Eurostat publishes annual nominal price indices
+for Poland for live pigs (`apri_pi_outa`, item AM112000) and for compound feed for pigs (`apri_pi_ina`, item
+AM206230). `evidence/build_price_changes.py` turns them into 30 pairs of year-on-year ratios (1996 to 2025), each
+ratio taken within one index base. Each column is divided by its geometric mean over the period (1.0287 for live
+pigs, 1.0454 for feed), which removes the average nominal drift and keeps the spread and the joint movement. A draw
+takes one year at random and multiplies the live price and the feed price by that year's two factors. The standard
+deviation of the annual log change is 0.158 for the live-pig price and 0.097 for feed, with correlation 0.63; the
+symmetric ±15 % triangular factors of version 2.0.0 had a standard deviation of 0.061 and no correlation, so they
+understated the price risk. Weaner price, daily costs and medicines are not varied (assumption).
+
+There are 10 000 draws from the 32-bit mulberry32 generator seeded with 20261204, index `floor(u x 30)`;
+JavaScript and Python produce the same sequence bit for bit. For the user point the tool reports the 5th, 50th and
+95th percentiles of NB and the share of draws with NB < 0. For each rung it reports the 5th percentile of L, the
+95th percentile of U and the share of draws in which minimax regret adopts. Percentiles use linear interpolation
+between order statistics. With 30 distinct years the price distribution is discrete; this is the empirical
+distribution, not a smoothed one. For a fixed effect, NB is affine in the two prices, so the mean over draws equals
+NB at the mean factors (tested).
+
+## 5a. Sensitivity of R4 to its support
+
+R4 needs a support (the range in which every herd value lies), which the studies do not report. Instead of
+treating the v1.1 plausibility ranges as known, the tool reports how the R4 decision depends on the support: the
+support is widened from the hull of the reported quartiles by `c` times the larger interquartile range (before or
+after), clipped at physical limits (ADG and FCR above 0, mortality 0 to 100 %). It reports the decision at `c = 0`,
+the smallest `c` on a 0.01 grid up to 10 at which the decision changes, and the decisions at the Tukey fences
+`c = 1.5` and `c = 3`. For the example herd the R4 decision changes at `c = 0.22`, so R4 by itself supports neither
+adoption nor rejection.
 
 ## 6. Antimicrobial use
 

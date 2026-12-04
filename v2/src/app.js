@@ -94,7 +94,7 @@
     if (state.stage !== 'fin') rows = rows.slice(0, 1);
     var boxes = state.stage === 'fin' ? Engine.rungBoxes(SPEC) : [];
     var pr = SPEC.price_risk;
-    var sim = Engine.simulate(b, a, ch.costs, ch.theta, boxes, V(pr.draws), V(pr.seed), V(pr.relative_half_width));
+    var sim = Engine.simulate(b, a, ch.costs, ch.theta, boxes, V(pr.draws), V(pr.seed), pr.pairs);
     var width = null;
     if (state.stage === 'fin') {
       var box = boxes.filter(function (r) { return r.id === 'R3'; })[0].box, mid = {}, w = {};
@@ -106,7 +106,7 @@
       });
       width = w;
     }
-    R = { b: b, a: a, ch: ch, run: run, rows: rows, sim: sim, width: width };
+    R = { b: b, a: a, ch: ch, run: run, rows: rows, sim: sim, width: width, r4: state.stage === 'fin' ? Engine.r4Breakdown(SPEC, b, a, ch.costs) : null };
   }
 
   /* ---------- rendering ---------- */
@@ -148,7 +148,7 @@
     var r = R.run, s = R.sim.R0, pr = SPEC.price_risk;
     return '<p class="kicker">' + esc(T('r_net')) + '</p><p class="big ' + (r.net >= 0 ? 'good' : 'bad') + '">' + money(r.net) + '</p><p class="kicker">' + esc(T('r_per_year')) + '</p>' +
       row(T('r_margin_a'), money(r.A.parts.margin)) + row(T('r_margin_b'), money(r.B.parts.margin)) + row(T('r_pigs_b'), nf(r.B.pigs, 0)) + row(T('r_cost'), money(r.B.cost)) +
-      '<h3>' + esc(F('r_price_risk', { h: nf(100 * V(pr.relative_half_width), 0), n: nf(V(pr.draws), 0) })) + '</h3>' +
+      '<h3>' + esc(F('r_price_risk', { y0: pr.years[0], y1: pr.years[1], n: nf(V(pr.draws), 0) })) + '</h3>' +
       row(T('r_p05'), money(s.p05)) + row(T('r_p50'), money(s.p50)) + row(T('r_p95'), money(s.p95)) + row(T('r_pneg'), nf(100 * s.p_negative, 1) + ' %');
   }
   function row(l, v) { return '<div class="row"><span>' + esc(l) + '</span><strong>' + v + '</strong></div>'; }
@@ -176,6 +176,11 @@
     if (clamp) html += '<p class="note warn">' + esc(T('clamp_warn')) + '</p>';
     html += '<p class="hint">' + esc(T('rule_text')) + '</p>';
     html += figure();
+    if (R.r4) {
+      var r4 = R.r4, dl = function (x) { return T('d_' + x.decision); };
+      var flip = r4.first_change ? F('r4_flip', { d1: dl(r4.first_change), c: nf(r4.first_change.c, 2) }) : F('r4_noflip', { c: nf(V(SPEC.ladder.support_breakdown.c_grid)[1], 0) });
+      html += '<p class="hint">' + esc(F('r4_sens', { d0: dl(r4.at_hull), flip: flip, d15: dl(r4.conventions[0]), d3: dl(r4.conventions[1]) })) + '</p>';
+    }
     if (R.width) html += '<p class="hint">' + esc(F('width_note', { r: 'R3', fcr: nf(R.width.dFcr, 0), mort: nf(R.width.dMort, 0), adg: nf(R.width.dAdg, 0) })) + '</p>';
     return html;
   }

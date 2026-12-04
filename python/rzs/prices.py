@@ -1,4 +1,4 @@
-"""Seeded price risk. mulberry32 and the triangular inverse CDF match v2/src/engine.js exactly."""
+"""Seeded price risk: bootstrap of observed annual price changes. mulberry32 matches v2/src/engine.js exactly."""
 import math
 
 from . import ladder as lad
@@ -25,14 +25,6 @@ def mulberry32(seed):
     return nxt
 
 
-def tri_sym(u, half):
-    """Inverse CDF of the symmetric triangular distribution on [1 - half, 1 + half]."""
-    a, b, c = 1 - half, 1 + half, 1.0
-    if u < 0.5:
-        return a + math.sqrt(u * (b - a) * (c - a))
-    return b - math.sqrt((1 - u) * (b - a) * (b - c))
-
-
 def percentile(sorted_vals, q):
     """Linear interpolation between order statistics (numpy 'linear')."""
     n = len(sorted_vals)
@@ -43,24 +35,21 @@ def percentile(sorted_vals, q):
     return sorted_vals[lo] + (pos - lo) * (sorted_vals[lo + 1] - sorted_vals[lo])
 
 
-def draws(n, seed, half):
+def draws(n, seed, pairs):
+    """n pairs (live-pig factor, feed factor), each the change observed in one year."""
     rng = mulberry32(seed)
-    out = []
-    for _ in range(n):
-        fp = tri_sym(rng(), half)
-        ff = tri_sym(rng(), half)
-        out.append((fp, ff))
-    return out
+    m = len(pairs)
+    return [pairs[int(math.floor(rng() * m))] for _ in range(n)]
 
 
-def simulate(b, a, change, user_theta, boxes, n, seed, half):
+def simulate(b, a, change, user_theta, boxes, n, seed, pairs):
     """Price risk for the user point and for each rung box.
 
-    For every draw the live price and the feed price are multiplied by independent symmetric
-    triangular factors; the effect box and costs stay fixed.
+    For every draw the live price and the feed price are multiplied by the pair of factors observed
+    in one year (spec price_risk.pairs); the effect box and costs stay fixed.
     """
     nb0, per = [], {rid: {"L": [], "U": [], "adopt": 0, "dominant": 0, "dominated": 0} for rid in boxes}
-    for fp, ff in draws(n, seed, half):
+    for fp, ff in draws(n, seed, pairs):
         bb = dict(b, price=b["price"] * fp, feedPrice=b["feedPrice"] * ff)
         if user_theta is not None:
             nb0.append(model.run(bb, a, dict(change, **user_theta))["net"])
