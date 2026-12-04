@@ -215,9 +215,11 @@
         ];
       },
       evidence: function () {
-        var P17 = '<a href="https://pubmed.ncbi.nlm.nih.gov/27362766/">Postma i in. 2017</a>';
-        if (T) return { fill: { dAdg: '5,9', dMort: '0,6' }, html: '<p><strong>Co obserwowano w badaniach.</strong> W 61 stadach flamandzkich po wdrożeniu planów profilaktyki zużycie antybiotyków od urodzenia do uboju spadło o 52%, przyrost dzienny wzrósł o 5,9 g, a upadki w tuczu spadły o 0,6 punktu procentowego (' + P17 + '). W 70 fermach z czterech krajów przyrosty, wykorzystanie paszy i upadki nie zmieniły się istotnie przy mniejszym leczeniu (<a href="https://agris.fao.org/search/es/records/65e015f17c7033e84bf01d3e">Collineau i in. 2017</a>).</p><p>To średnie z wielu stad i z programów obejmujących kilka zmian naraz. Nie są prognozą dla jednego gospodarstwa.</p>' };
-        return { fill: null, html: '<p><strong>Co obserwowano w badaniach.</strong> W 68 fermach z czterech krajów leczenie warchlaków spadło o 54% po wdrożeniu planów profilaktyki, bez pogorszenia zdrowia zwierząt (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7050127">Raasch i in. 2020</a>). W pokrewnej analizie tych ferm przyrosty, wykorzystanie paszy i upadki nie zmieniły się istotnie.</p><p>To średnie z wielu stad. Nie są prognozą dla jednego gospodarstwa.</p>' };
+        var P17 = '<a href="https://doi.org/10.1111/zph.12283">Postma i in. 2017</a>';
+        var RG16 = '<a href="https://doi.org/10.1016/j.prevetmed.2016.05.001">Rojo-Gimeno i in. 2016</a>';
+        var C17 = '<a href="https://doi.org/10.1016/j.prevetmed.2017.05.023">Collineau i in. 2017</a>';
+        if (T) return { fill: { dAdg: '5,9', dMort: '1,1' }, html: '<p><strong>Co obserwowano w badaniach.</strong> We flamandzkim programie planów profilaktyki zużycie antybiotyków od urodzenia do uboju spadło o 52% (61 stad, ' + P17 + '). W porównaniu ze stadami kontrolnymi (metoda różnicy różnic) przyrost dzienny w tuczu wzrósł o 5,9 g (błąd standardowy 3,4 g, wynik nieistotny statystycznie), a upadki w tuczu spadły o 1,1 punktu procentowego (błąd standardowy 0,5) (' + RG16 + '). W 70 fermach z czterech krajów przyrosty, wykorzystanie paszy i upadki w tuczu nie zmieniły się istotnie przy mniejszym leczeniu (' + C17 + ').</p><p>To średnie z wielu stad i z programów obejmujących kilka zmian naraz. W części ekonomicznej drugiego badania (33 fermy) mediana wyniku była lekko dodatnia, ale 15 ferm straciło na zmianach. Nie są to prognozy dla jednego gospodarstwa.</p>' };
+        return { fill: null, html: '<p><strong>Co obserwowano w badaniach.</strong> W 68 fermach z czterech krajów leczenie warchlaków spadło o 54% po wdrożeniu planów profilaktyki, a większość ocen częstości chorób się nie zmieniła (<a href="https://doi.org/10.1186/s40813-020-0145-6">Raasch i in. 2020</a>). W 18 z tych ferm część antybiotyków zastąpiono leczniczym tlenkiem cynku w paszy, którego to zastosowania już się nie dopuszcza. Upadki warchlaków się nie zmieniły (mediana 2,2% przed i 2,1% po), przyrostów w odchowie nie podano (Collineau 2016, praca doktorska).</p><p>To średnie z wielu stad. Nie są prognozą dla jednego gospodarstwa.</p>' };
       },
       vetLine: function (b, r) { return 'Leki i weterynaria: ' + fmt(b.vet, 2) + ' zł/szt., ' + fmt(100 * r.A.parts.vet / r.A.parts.cost, 1) + '% kosztów sztuki'; }
     };
@@ -321,7 +323,7 @@
       },
       evidence: function (b) {
         var worth = (b.n > 0 && b.value > 0) ? ' W tym stadzie taki wzrost byłby wart około ' + zlY(1.1 * b.n * (b.value - b.cPig)) + ' rocznie.' : '';
-        return { fill: null, html: '<p><strong>Co obserwowano w badaniach.</strong> W 61 stadach flamandzkich po wdrożeniu planów profilaktyki liczba prosiąt odsadzonych od lochy rocznie wzrosła o 1,1, a zużycie antybiotyków u zwierząt hodowlanych spadło o 32% (<a href="https://pubmed.ncbi.nlm.nih.gov/27362766/">Postma i in. 2017</a>).' + worth + '</p><p>To średnia z wielu stad. Nie jest prognozą dla jednego gospodarstwa.</p>' };
+        return { fill: null, html: '<p><strong>Co obserwowano w badaniach.</strong> W 61 stadach flamandzkich po wdrożeniu planów profilaktyki liczba prosiąt odsadzonych od lochy rocznie wzrosła o 1,1, a zużycie antybiotyków u zwierząt hodowlanych spadło o 32% (<a href="https://doi.org/10.1111/zph.12283">Postma i in. 2017</a>).' + worth + '</p><p>To średnia z wielu stad. Nie jest prognozą dla jednego gospodarstwa.</p>' };
       },
       vetLine: function (b, r) { return 'Leki i weterynaria: ' + fmt(b.vet) + ' zł na lochę rocznie' + (r.A.parts.cost > 0 ? ', ' + fmt(100 * r.A.parts.vet / r.A.parts.cost, 1) + '% wpisanych kosztów' : ''); }
     };
@@ -801,12 +803,12 @@
     syncChecks();
     renderPicks();
     paintSnap(ad, st, b);
-    var be = P(state.bio.ext), bi = P(state.bio.int), bt = 'Średnia w bazie ankiety dla chlewni wynosiła 72% dla bioasekuracji zewnętrznej i 59% dla wewnętrznej (stan na 2020 r.).';
+    var be = P(state.bio.ext), bi = P(state.bio.int), bt = 'Średnia światowa dla chlewni podana na stronie Biocheck.UGent (odczyt 4.12.2026, 3379 ankiet, wartości szacunkowe): 74% dla bioasekuracji zewnętrznej i 69% dla wewnętrznej.';
     var cmpTxt = function (x, avg, name) { var d = Math.round(x - avg); return name + ' ' + (d === 0 ? 'równa średniej' : Math.abs(d) + ' pkt proc. ' + (d > 0 ? 'powyżej' : 'poniżej') + ' średniej'); };
     if (isFinite(be) || isFinite(bi)) {
       var parts = [];
-      if (isFinite(be)) parts.push(cmpTxt(be, 72, 'zewnętrzna'));
-      if (isFinite(bi)) parts.push(cmpTxt(bi, 59, 'wewnętrzna'));
+      if (isFinite(be)) parts.push(cmpTxt(be, 74, 'zewnętrzna'));
+      if (isFinite(bi)) parts.push(cmpTxt(bi, 69, 'wewnętrzna'));
       bt += ' To gospodarstwo: ' + parts.join(', ') + '.';
     }
     $('bio-note').textContent = bt;
