@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rzs"
+version = "2.0.0"
+description = "Reference implementation of Rachunek zdrowia stada: pig herd-health partial budget with evidence bounds and minimax regret"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Maciej Kochanowski", email = "maciej.kochanowski@piwet.pulawy.pl"}]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8", "hypothesis>=6"]
+
+[tool.setuptools]
+packages = ["rzs"]
+
+[tool.setuptools.package-data]
+rzs = ["data/model-spec.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

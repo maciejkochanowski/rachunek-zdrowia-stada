@@ -1,0 +1,204 @@
+/* Rachunek zdrowia stada 2.0: evidence ladder, minimax regret, price risk, AMU indicator.
+   Uses Model (src/model.js, v1.1, unchanged) and a SPEC object (spec/model-spec.json).
+   Mirrors python/rzs; shared vectors in tests/vectors check that both agree. */
+var Engine = (function () {
+  'use strict';
+  var OUT = ['dAdg', 'dMort', 'dFcr'];
+  function val(e) { return (e && typeof e === 'object' && 'value' in e) ? e.value : e; }
+  function num(x) { x = +x; return isFinite(x) ? x : 0; }
+
+  function hull(a, b) {
+    var o = {}, k;
+    for (k in a) o[k] = a[k].slice();
+    for (k in b) o[k] = (k in o) ? [Math.min(o[k][0], b[k][0]), Math.max(o[k][1], b[k][1])] : b[k].slice();
+    return o;
+  }
+  function qbounds(q, precision, support) {
+    var h = precision / 2, a = support[0], b = support[1];
+    var lo = (a + Math.max(a, q[0] - h) + Math.max(a, q[1] - h) + Math.max(a, q[2] - h)) / 4;
+    var hi = (Math.min(b, q[0] + h) + Math.min(b, q[1] + h) + Math.min(b, q[2] + h) + b) / 4;
+    return [lo, hi];
+  }
+  function componentBox(S, name) {
+    var lad = S.ladder, c = lad.components[name], z = val(lad.z_975), box = {}, ev;
+    if (c.type === 'fixed') { for (var k in c.values) box[k] = [c.values[k], c.values[k]]; return box; }
+    ev = S.evidence[c.from];
+    if (c.type === 'point' || c.type === 'normal_ci') {
+      ['dAdg', 'dMort'].forEach(function (o) {
+        if (!ev[o]) return;
+        var w = c.type === 'point' ? 0 : z * ev[o].se;
+        box[o] = [ev[o].est - w, ev[o].est + w];
+      });
+      return box;
+    }
+    if (c.type === 'median_diff') {
+      [['adg', 'dAdg', 1], ['mort', 'dMort', -1], ['fcr', 'dFcr', -1]].forEach(function (t) {
+        var e = ev[t[0]], d = t[2] * (e.after[1] - e.before[1]) + 0, p = c.rounding ? e.precision : 0;  /* + 0 turns -0 into 0 */
+        box[t[1]] = [d - p, d + p];
+      });
+      return box;
+    }
+    if (c.type === 'quartile_mean_bounds') {
+      [['adg', 'dAdg'], ['mort', 'dMort'], ['fcr', 'dFcr']].forEach(function (t) {
+        var e = ev[t[0]], sup = lad.support[t[0]];
+        var B = qbounds(e.before, e.precision, sup), A = qbounds(e.after, e.precision, sup);
+        box[t[1]] = t[0] === 'adg' ? [A[0] - B[1], A[1] - B[0]] : [B[0] - A[1], B[1] - A[0]];
+      });
+      return box;
+    }
+    throw new Error('unknown component type ' + c.type);
+  }
+  function rungBoxes(S) {
+    var out = [], prev = {};
+    S.ladder.rungs.forEach(function (r) {
+      if (r.kind === 'user') return;
+      var box = hull(prev, {});
+      r.add.forEach(function (c) { box = hull(box, componentBox(S, c)); });
+      OUT.forEach(function (o) { if (!(o in box)) throw new Error('rung ' + r.id + ' leaves ' + o + ' undefined'); });
+      out.push({ id: r.id, box: box });
+      prev = box;
+    });
+    return out;
+  }
+  function corners(box) {
+    var lists = OUT.map(function (o) { return box[o][0] === box[o][1] ? [box[o][0]] : [box[o][0], box[o][1]]; });
+    var res = [];
+    lists[0].forEach(function (x) { lists[1].forEach(function (y) { lists[2].forEach(function (z) {
+      res.push({ dAdg: x, dMort: y, dFcr: z });
+    }); }); });
+    return res;
+  }
+  function withTheta(change, th) { var c = Object.assign({}, change); c.dAdg = th.dAdg; c.dMort = th.dMort; c.dFcr = th.dFcr; return c; }
+  function bounds(b, a, change, box) {
+    var y = change.years, lump = num(change.oneOff) / (y > 0 ? y : 1), L = Infinity, U = -Infinity, clamp = false;
+    corners(box).forEach(function (th) {
+      var r = Model.run(b, a, withTheta(change, th));
+      if (r.net < L) L = r.net;
+      if (r.net > U) U = r.net;
+      if (r.B.feed <= 0 || b.adg + th.dAdg <= 0) clamp = true;
+    });
+    return { L: L, U: U, G_L: L + lump, G_U: U + lump, clamp: clamp };
+  }
+  function decide(L, U) {
+    var d;
+    if (L >= 0 && U > 0) d = 'adopt_dominant';
+    else if (U <= 0 && L < 0) d = 'reject_dominated';
+    else if (L + U > 0) d = 'adopt_minimax_regret';
+    else if (L + U < 0) d = 'reject_minimax_regret';
+    else d = 'indifferent';
+    return { decision: d, max_regret_adopt: Math.max(0, -L), max_regret_reject: Math.max(0, U) };
+  }
+  function ladder(S, b, a, change, userTheta) {
+    var rows = [];
+    if (userTheta) rows.push({ id: 'R0', box: { dAdg: [userTheta.dAdg, userTheta.dAdg], dMort: [userTheta.dMort, userTheta.dMort], dFcr: [userTheta.dFcr, userTheta.dFcr] } });
+    rows = rows.concat(rungBoxes(S));
+    return rows.map(function (r) {
+      var bd = bounds(b, a, change, r.box), dc = decide(bd.L, bd.U);
+      return { id: r.id, box: r.box, L: bd.L, U: bd.U, G_L: bd.G_L, G_U: bd.G_U, clamp: bd.clamp, decision: dc.decision,
+               max_regret_adopt: dc.max_regret_adopt, max_regret_reject: dc.max_regret_reject,
+               dominant_up_to: bd.G_L, minimax_regret_up_to: (bd.G_L + bd.G_U) / 2 };
+    });
+  }
+
+  /* Price risk */
+  function mulberry32(seed) {
+    var s = seed | 0;
+    return function () {
+      s = (s + 0x6D2B79F5) | 0;
+      var t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function triSym(u, half) {
+    var a = 1 - half, b = 1 + half, c = 1;
+    return u < 0.5 ? a + Math.sqrt(u * (b - a) * (c - a)) : b - Math.sqrt((1 - u) * (b - a) * (b - c));
+  }
+  function percentile(s, q) {
+    var n = s.length, pos = q * (n - 1), lo = Math.floor(pos);
+    if (lo >= n - 1) return s[n - 1];
+    return s[lo] + (pos - lo) * (s[lo + 1] - s[lo]);
+  }
+  function draws(n, seed, half) {
+    var rng = mulberry32(seed), out = [];
+    for (var i = 0; i < n; i++) { var fp = triSym(rng(), half); var ff = triSym(rng(), half); out.push([fp, ff]); }
+    return out;
+  }
+  function sortNum(x) { return x.slice().sort(function (p, q) { return p - q; }); }
+  function simulate(b, a, change, userTheta, boxes, n, seed, half) {
+    var nb0 = [], per = {};
+    boxes.forEach(function (r) { per[r.id] = { L: [], U: [], adopt: 0, dominant: 0, dominated: 0 }; });
+    draws(n, seed, half).forEach(function (d) {
+      var bb = Object.assign({}, b, { price: b.price * d[0], feedPrice: b.feedPrice * d[1] });
+      if (userTheta) nb0.push(Model.run(bb, a, withTheta(change, userTheta)).net);
+      boxes.forEach(function (r) {
+        var bd = bounds(bb, a, change, r.box), dc = decide(bd.L, bd.U).decision, st = per[r.id];
+        st.L.push(bd.L); st.U.push(bd.U);
+        if (dc.indexOf('adopt') === 0) st.adopt++;
+        if (dc === 'adopt_dominant') st.dominant++;
+        if (dc === 'reject_dominated') st.dominated++;
+      });
+    });
+    var res = {};
+    if (nb0.length) {
+      var s = sortNum(nb0), sum = 0, neg = 0;
+      nb0.forEach(function (v) { sum += v; if (v < 0) neg++; });
+      res.R0 = { mean: sum / n, p05: percentile(s, 0.05), p50: percentile(s, 0.5), p95: percentile(s, 0.95), p_negative: neg / n };
+    }
+    boxes.forEach(function (r) {
+      var st = per[r.id];
+      res[r.id] = { L_p05: percentile(sortNum(st.L), 0.05), U_p95: percentile(sortNum(st.U), 0.95),
+                    share_adopt: st.adopt / n, share_dominant: st.dominant / n, share_dominated: st.dominated / n };
+    });
+    return res;
+  }
+
+  /* Antimicrobial use */
+  function treatmentDays(row, weights) {
+    if (row.mg !== undefined && row.mg !== null && row.mg !== '') {
+      if (!(row.dddvet > 0)) throw new Error('dddvet must be > 0 when mg is given');
+      return row.mg / (row.dddvet * weights[row.category]);
+    }
+    return Math.max(0, num(row.animals)) * Math.max(0, num(row.days));
+  }
+  function herdAmu(S, categories, rows) {
+    var per = val(S.amu.ti_per), weights = val(S.amu.weights_kg), td = {}, group = 0, bd = 0, total = 0, c;
+    for (c in categories) td[c] = 0;
+    rows.forEach(function (r) {
+      if (!(r.category in categories)) throw new Error('unknown category ' + r.category);
+      var t = treatmentDays(r, weights);
+      td[r.category] += t;
+      if (r.mode === 'group') group += t;
+      if (r.ameg === 'B') bd += t;
+    });
+    var ti = {}, sw = 0, sd = 0;
+    for (c in categories) {
+      total += td[c];
+      ti[c] = categories[c].animal_days > 0 ? per * td[c] / categories[c].animal_days : NaN;
+      if (categories[c].stage_days) { sw += ti[c] * categories[c].stage_days; sd += categories[c].stage_days; }
+    }
+    return { treatment_days: td, ti: ti, total_treatment_days: total,
+             group_share: total > 0 ? group / total : NaN, ameg_b_share: total > 0 ? bd / total : NaN,
+             lifetime_ti: sd > 0 ? sw / sd : NaN };
+  }
+
+  /* Programme level */
+  function reductionInterval(S, includeSensitivity) {
+    var v = [];
+    S.programme.datasets.forEach(function (d) { if (includeSensitivity || !d.sensitivity_only) v = v.concat(d.reduction_pct); });
+    return [Math.min.apply(null, v) / 100, Math.max.apply(null, v) / 100];
+  }
+  function ratioBounds(x1, x2, y1, y2) { var c = [x1 / y1, x1 / y2, x2 / y1, x2 / y2]; return [Math.min.apply(null, c), Math.max.apply(null, c)]; }
+  function costPerAvoidedDay(td, rLo, rHi, L, U, annualCost) {
+    var y1 = td * rLo, y2 = td * rHi, out = { avoided_days: [y1, y2] };
+    if (!(y1 > 0)) { out.gross = null; out.net = null; return out; }
+    out.gross = ratioBounds(annualCost, annualCost, y1, y2);
+    out.net = ratioBounds(-U, -L, y1, y2);
+    return out;
+  }
+
+  return { val: val, componentBox: componentBox, rungBoxes: rungBoxes, corners: corners, bounds: bounds, decide: decide,
+           ladder: ladder, mulberry32: mulberry32, triSym: triSym, percentile: percentile, draws: draws, simulate: simulate,
+           treatmentDays: treatmentDays, herdAmu: herdAmu, reductionInterval: reductionInterval, costPerAvoidedDay: costPerAvoidedDay };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;

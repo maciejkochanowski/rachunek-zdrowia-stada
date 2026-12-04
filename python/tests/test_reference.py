@@ -1,0 +1,164 @@
+"""Ladder, prices, AMU, programme and vectors: hand checks and consistency with the stored vectors."""
+import json
+import math
+import re
+from pathlib import Path
+
+import pytest
+
+from rzs import amu, ladder, model, prices, programme, spec, vectors
+
+ROOT = Path(__file__).resolve().parents[2]
+Z = 1.959963984540054
+
+
+def test_packaged_spec_is_the_repository_spec():
+    packaged = Path(spec.__file__).resolve().parent / "data" / "model-spec.json"
+    assert packaged.read_bytes() == (ROOT / "spec" / "model-spec.json").read_bytes()
+
+
+def test_rung_boxes_from_published_numbers():
+    R = ladder.rung_boxes()
+    assert R["R1"] == {"dAdg": (5.9, 5.9), "dMort": (1.1, 1.1), "dFcr": (0, 0)}
+    assert R["R2"]["dAdg"] == pytest.approx((767.0 - 761.9, 5.9), abs=1e-12)
+    assert R["R2"]["dMort"] == pytest.approx((3.0 - 2.1, 1.1), abs=1e-12)
+    assert R["R3"]["dAdg"] == pytest.approx((5.9 - Z * 3.4, 5.9 + Z * 3.4), abs=1e-12)
+    assert R["R3"]["dMort"] == pytest.approx((1.1 - Z * 0.5, 1.1 + Z * 0.5), abs=1e-12)
+    assert R["R3"]["dFcr"] == pytest.approx((-0.1, 0.1), abs=1e-12)
+    assert R["R4"]["dAdg"] == pytest.approx((-177.95, 172.2), abs=1e-9)
+    assert R["R4"]["dMort"] == pytest.approx((-2.325, 2.825), abs=1e-12)
+    assert R["R4"]["dFcr"] == pytest.approx((-0.475, 0.475), abs=1e-12)
+    ids = ["R1", "R2", "R3", "R4"]
+    for o in ladder.OUTCOMES:
+        for p, q in zip(ids, ids[1:]):
+            assert R[q][o][0] <= R[p][o][0] and R[q][o][1] >= R[p][o][1]
+
+
+def test_quartile_bounds_are_sharp():
+    """The bound is attained by a distribution with 25% mass at a, q1, m, q3 (lower) and at q1, m, q3, b (upper)."""
+    lo, hi = ladder._qbounds((10, 20, 30), 0.0, (0, 100))
+    assert (lo, hi) == (15.0, 40.0)
+
+
+def test_decisions():
+    assert ladder.decide(0, 1)["decision"] == "adopt_dominant"
+    assert ladder.decide(-1, 0)["decision"] == "reject_dominated"
+    assert ladder.decide(-2, 3)["decision"] == "adopt_minimax_regret"
+    assert ladder.decide(-3, 2)["decision"] == "reject_minimax_regret"
+    assert ladder.decide(-2, 2)["decision"] == "indifferent"
+    t = ladder.thresholds(-100.0, 300.0)
+    assert t == {"dominant_up_to": -100.0, "minimax_regret_up_to": 100.0}
+
+
+def test_threshold_is_where_decision_flips():
+    """Adding the minimax-regret threshold as extra annual fixed cost makes L + U = 0."""
+    b = vectors.EX_B
+    a = vectors.assumptions(b)
+    box = ladder.rung_boxes()["R3"]
+    ch = dict(dVet=3, costPerPig=3, oneOff=10000, years=5)
+    bd = ladder.bounds(b, a, ch, box)
+    thr = ladder.thresholds(bd["G_L"], bd["G_U"])["minimax_regret_up_to"]
+    bd2 = ladder.bounds(b, a, dict(ch, oneOff=thr, years=1), box)
+    assert bd2["L"] + bd2["U"] == pytest.approx(0, abs=1e-6)
+
+
+def test_mulberry32_known_values():
+    g = prices.mulberry32(20261204)
+    assert [g() for _ in range(3)] == [0.4829531970899552, 0.6374676111154258, 0.3480414592195302]
+
+
+def test_triangular_moments():
+    xs = [prices.tri_sym((i + 0.5) / 20000, 0.15) for i in range(20000)]
+    mean = sum(xs) / len(xs)
+    var = sum((x - mean) ** 2 for x in xs) / len(xs)
+    assert mean == pytest.approx(1.0, abs=1e-9)
+    assert var == pytest.approx(0.15 ** 2 / 6, rel=1e-3)  # variance of a symmetric triangular distribution
+
+
+def test_price_risk_mean_matches_linearity():
+    """NB is affine in the two prices, so its mean over the draws equals NB at the mean multipliers."""
+    b, a = vectors.EX_B, vectors.assumptions(vectors.EX_B)
+    ch, th = dict(dVet=3, costPerPig=3, oneOff=10000, years=5), dict(dAdg=5.9, dMort=0.6, dFcr=0)
+    d = prices.draws(4000, 7, 0.15)
+    mp, mf = sum(x for x, _ in d) / len(d), sum(y for _, y in d) / len(d)
+    res = prices.simulate(b, a, ch, th, {}, 4000, 7, 0.15)
+    direct = model.run(dict(b, price=b["price"] * mp, feedPrice=b["feedPrice"] * mf), a, dict(ch, **th))["net"]
+    assert res["R0"]["mean"] == pytest.approx(direct, rel=1e-9, abs=1e-6)
+
+
+def test_amu_by_hand():
+    cats = {"weaned": {"animal_days": 1000 * 50, "stage_days": 50}, "fattening": {"animal_days": 950 * 100, "stage_days": 100}}
+    rows = [dict(category="weaned", mode="group", ameg="D", animals=1000, days=5),
+            dict(category="fattening", mode="individual", ameg="B", mg=35000, dddvet=10)]
+    r = amu.herd_amu(cats, rows)
+    assert r["ti"]["weaned"] == pytest.approx(10.0)
+    assert r["ti"]["fattening"] == pytest.approx(100 * 100 / 95000)  # 35000 / (10 x 35 kg) = 100 DDD
+    assert r["lifetime_ti"] == pytest.approx((10.0 * 50 + 100 * 100 / 95000 * 100) / 150)
+    assert r["ameg_b_share"] == pytest.approx(100 / 5100)
+    assert r["group_share"] == pytest.approx(5000 / 5100)
+    with pytest.raises(ValueError):
+        amu.herd_amu(cats, [dict(category="weaned", mg=10, dddvet=0)])
+
+
+def test_programme_interval_and_bounds():
+    assert programme.reduction_interval() == (0.13, 0.61)
+    assert programme.reduction_interval(include_sensitivity=True) == (0.13, 0.61)
+    r = programme.cost_per_avoided_day(10000, 0.13, 0.61, -2000.0, 1000.0, 3000.0)
+    assert r["gross"] == pytest.approx((3000 / 6100, 3000 / 1300))
+    assert r["net"] == pytest.approx((-1000 / 1300, 2000 / 1300))
+    assert programme.cost_per_avoided_day(10000, 0.0, 0.5, -1, 1, 1)["net"] is None
+
+
+def test_vectors_file_is_current():
+    assert vectors.check() == []
+
+
+def test_spec_provenance_keys_exist_in_extraction_sheet():
+    import csv
+    ids = {r["id"] for r in csv.DictReader(open(ROOT / "evidence" / "extraction.csv", encoding="utf-8"))}
+    s = json.loads((ROOT / "spec" / "model-spec.json").read_text(encoding="utf-8"))
+    found = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k in ("source", "id") and isinstance(v, str) and re.fullmatch(r"[A-Z0-9]+(_[A-Z0-9]+)+", v):
+                    found.append(v)
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(s)
+    assert found, "no provenance keys found"
+    missing = sorted(set(found) - ids)
+    assert not missing, missing
+
+
+def test_numbers_in_spec_evidence_match_extraction_sheet():
+    import csv
+    rows = {r["id"]: r for r in csv.DictReader(open(ROOT / "evidence" / "extraction.csv", encoding="utf-8"))}
+    s = spec.load()
+    ev = s["evidence"]
+    assert ev["flemish_did"]["dAdg"]["est"] == float(rows["RG16_ADWG_DID"]["value"])
+    assert -ev["flemish_did"]["dMort"]["est"] == float(rows["RG16_MF_DID"]["value"])
+    for var, rid in (("adg", "CT16_ADG"), ("fcr", "CT16_FCR"), ("mort", "CT16_MF")):
+        r = rows[rid]
+        med = [float(x) for x in r["value"].split(";")]
+        lo = [float(x) for x in r["lo"].split(";")]
+        hi = [float(x) for x in r["hi"].split(";")]
+        assert ev["minapig_finishing"][var]["before"] == [lo[0], med[0], hi[0]]
+        assert ev["minapig_finishing"][var]["after"] == [lo[1], med[1], hi[1]]
+    progs = {d["id"]: d["reduction_pct"] for d in s["programme"]["datasets"]}
+    for pid, rid in (("flemish", "P17_AMU_BS"), ("minapig", "C17_AMU"), ("belgian_rwa", "B22_AMU"),
+                     ("dutch_high_users", "PR24_AMU"), ("dutch_ssuis_vets", "W24_AMU")):
+        assert [-float(x) for x in rows[rid]["value"].split(";")] == progs[pid]
+    assert s["amu"]["weights_kg"]["value"] == dict(zip(["suckling", "weaned", "fattening", "gilts", "sows"],
+                                                       [int(x) for x in rows["R20_WEIGHTS"]["value"].split(";")]))
+    for ref in s["amu"]["references"]:
+        r = rows[ref["id"]]
+        if ref["id"] == "R20_TI200":
+            assert ref["median"] in [float(x) for x in r["value"].split(";")]
+        else:
+            assert ref["median"] == float(r["value"]) and ref["p10"] == float(r["lo"]) and ref["p90"] == float(r["hi"])
+    assert math.isclose(s["core"]["lung_adg_loss_g_per_pct"]["value"] * 10, float(rows["TH02_LUNG"]["value"]))

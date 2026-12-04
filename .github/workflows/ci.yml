@@ -1,0 +1,37 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Pages are reproducible from the sources
+        run: |
+          python build.py
+          python v2/build.py
+          git diff --exit-code index.html v2/index.html
+      - name: v1.1 tests (root app)
+        run: node tests/test.js
+      - name: v2 engine tests (shared vectors and hand checks)
+        run: node v2/tests/test.js
+      - name: Python reference
+        working-directory: python
+        run: |
+          pip install -e ".[test]"
+          python -m rzs.vectors --check
+          HYPOTHESIS_PROFILE=frozen pytest -q
+      - name: Validation scripts
+        run: |
+          python evidence/collineau_s9_check.py
+          python validation/d4_frozen_properties.py
+          python validation/d1_d2_analyses.py

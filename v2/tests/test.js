@@ -1,0 +1,94 @@
+/* v2 engine tests: shared vectors from the Python reference (validation D4) and hand-computed checks.
+   Run from the repository root: node v2/tests/test.js */
+const assert = require('assert');
+global.Model = require('../../src/model.js');
+const E = require('../src/engine.js');
+const S = require('../../spec/model-spec.json');
+const V = require('../../tests/vectors/cross_impl.json');
+const TOL = V.tolerance;
+
+let nCmp = 0, maxAbs = 0, maxRel = 0;
+function cmp(want, got, path, errs) {
+  if (want === null) { if (!(got === null || got === undefined || (typeof got === 'number' && isNaN(got)))) errs.push(path + ': null vs ' + got); return; }
+  if (Array.isArray(want)) {
+    if (!Array.isArray(got) || got.length !== want.length) { errs.push(path + ': length'); return; }
+    want.forEach((w, i) => cmp(w, got[i], path + '[' + i + ']', errs)); return;
+  }
+  if (typeof want === 'object') { for (const k in want) cmp(want[k], got == null ? undefined : got[k], path + '.' + k, errs); return; }
+  if (typeof want === 'number') {
+    nCmp++;
+    if (typeof got === 'number') { const d = Math.abs(want - got); maxAbs = Math.max(maxAbs, d); if (want !== 0) maxRel = Math.max(maxRel, d / Math.abs(want)); }
+    if (typeof got !== 'number' || Math.abs(want - got) > Math.max(TOL.absolute, TOL.relative * Math.abs(want))) errs.push(path + ': ' + want + ' vs ' + got);
+    return;
+  }
+  if (want !== got) errs.push(path + ': ' + want + ' vs ' + got);
+}
+const errs = [];
+assert.strictEqual(V.spec_version, S.spec_version, 'vectors built from this spec version');
+V.maintenance_feed.forEach((c, i) => cmp(c.out, Model.maintenanceFeed(c.in[0], c.in[1], c.in[2]), 'mf' + i, errs));
+V.run.forEach((c, i) => cmp(c.out, Model.run(c.b, c.a, c.ch), 'run' + i, errs));
+V.run_sow.forEach((c, i) => cmp(c.out, Model.runSow(c.b, c.ch), 'sow' + i, errs));
+V.explain_grow.forEach((c, i) => cmp(c.out, Model.explainGrow(c.b, c.a), 'explain' + i, errs));
+V.break_even.forEach((c, i) => cmp(c.out, Model.breakEven(x => { const ch = Object.assign({}, c.base); ch[c.lever] = x; return Model.run(c.b, c.a, ch).net; }, c.hi), 'be' + i, errs));
+V.signal.forEach((c, i) => cmp(c.out, Model.signal(c.n, c.days, c.rows), 'signal' + i, errs));
+const boxes = E.rungBoxes(S);
+const boxObj = {}; boxes.forEach(r => { boxObj[r.id] = r.box; });
+cmp(V.rung_boxes, boxObj, 'rung_boxes', errs);
+V.ladder.forEach((c, i) => cmp(c.out, E.ladder(S, c.b, c.a, c.ch, c.theta), 'ladder' + i, errs));
+V.mulberry32.forEach((c, i) => { const g = E.mulberry32(c.seed); cmp(c.out, c.out.map(() => g()), 'mulberry' + i, errs); });
+V.tri_sym.forEach((c, i) => cmp(c.out, E.triSym(c.u, c.half), 'tri' + i, errs));
+V.percentile.forEach((c, i) => cmp(c.out, E.percentile(c.x.slice().sort((p, q) => p - q), c.q), 'pct' + i, errs));
+V.simulate.forEach((c, i) => cmp(c.out, E.simulate(c.b, c.a, c.ch, c.theta, boxes, c.n, c.seed, c.half), 'sim' + i, errs));
+V.herd_amu.forEach((c, i) => cmp(c.out, E.herdAmu(S, c.categories, c.rows), 'amu' + i, errs));
+V.programme.forEach((c, i) => cmp(c.out, E.costPerAvoidedDay.apply(null, c.in), 'prog' + i, errs));
+cmp(V.reduction_interval, E.reductionInterval(S), 'reduction_interval', errs);
+if (errs.length) { console.error(errs.slice(0, 30).join('\n')); process.exit(1); }
+
+/* Hand-computed checks (independent of the Python vectors) */
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: got ${a}, want ${b}`);
+// Rung boxes from the published numbers
+const z = 1.959963984540054;
+const R = boxObj;
+near(R.R1.dAdg[0], 5.9, 0, 'R1 ADG'); near(R.R1.dMort[0], 1.1, 0, 'R1 mortality'); near(R.R1.dFcr[1], 0, 0, 'R1 FCR assumed 0');
+near(R.R2.dAdg[0], 767.0 - 761.9, 1e-12, 'R2 ADG lower = MINAPIG median change');
+near(R.R2.dMort[0], 3.0 - 2.1, 1e-12, 'R2 mortality lower = MINAPIG median change');
+near(R.R3.dAdg[0], 5.9 - z * 3.4, 1e-12, 'R3 ADG lower = Flemish 95% CI');
+near(R.R3.dMort[1], 1.1 + z * 0.5, 1e-12, 'R3 mortality upper');
+near(R.R3.dFcr[0], -0.1, 1e-12, 'R3 FCR lower from rounding of 2.7 and 2.7');
+// R4: mean bounds from quartiles with half-unit rounding and support
+near(R.R4.dAdg[0], (500 + 714.95 + 766.95 + 798.95) / 4 - (714.35 + 761.95 + 816.35 + 1200) / 4, 1e-9, 'R4 ADG lower');
+near(R.R4.dAdg[1], (715.05 + 767.05 + 799.05 + 1200) / 4 - (500 + 714.25 + 761.85 + 816.25) / 4, 1e-9, 'R4 ADG upper');
+near(R.R4.dMort[0], (0 + 1.35 + 2.95 + 4.15) / 4 - (1.55 + 2.15 + 4.05 + 10) / 4, 1e-12, 'R4 mortality lower');
+near(R.R4.dFcr[1], (2.65 + 2.75 + 2.85 + 3.8) / 4 - (2.2 + 2.55 + 2.65 + 2.75) / 4, 1e-12, 'R4 FCR upper');
+['dAdg', 'dMort', 'dFcr'].forEach(o => {
+  for (let i = 1; i < boxes.length; i++) assert.ok(boxes[i].box[o][0] <= boxes[i - 1].box[o][0] && boxes[i].box[o][1] >= boxes[i - 1].box[o][1], 'nested ' + o);
+});
+// Minimax regret rule
+assert.strictEqual(E.decide(1, 5).decision, 'adopt_dominant');
+assert.strictEqual(E.decide(-5, -1).decision, 'reject_dominated');
+assert.strictEqual(E.decide(-3, 5).decision, 'adopt_minimax_regret');
+assert.strictEqual(E.decide(-5, 3).decision, 'reject_minimax_regret');
+assert.strictEqual(E.decide(-4, 4).decision, 'indifferent');
+// v1.1 example at the user point equals the v1.1 printed value
+const b = { n: 1000, wi: 30, wo: 120, adg: 850, fcr: 2.8, mort: 3, price: 4.8, feedPrice: 1150, weaner: 200, vet: 18, dayCost: 0.4, refill: false, emptyDays: 7 };
+const a = { k: 0.5, fm: Model.maintenanceFeed(30, 120, 13) };
+const lad = E.ladder(S, b, a, { dVet: 3, costPerPig: 3, oneOff: 10000, years: 5 }, { dAdg: 5.9, dMort: 0.6, dFcr: 0 });
+assert.strictEqual(Math.round(lad[0].L), 1452, 'R0 equals v1.1 example');
+// AMU by hand: weaned group 1150 x 5 days; DDD from mg: 20000 / (10 x 2) = 1000; 440000 / (20 x 35) = 628.571...
+const cats = { suckling: { animal_days: 1200 * 26, stage_days: 26 }, weaned: { animal_days: 1150 * 49, stage_days: 49 }, fattening: { animal_days: 1100 * 110, stage_days: 110 } };
+const am = E.herdAmu(S, cats, [{ category: 'weaned', mode: 'group', ameg: 'D', animals: 1150, days: 5 },
+  { category: 'weaned', mode: 'individual', ameg: 'B', animals: 40, days: 3 },
+  { category: 'suckling', mode: 'individual', ameg: 'C', mg: 20000, dddvet: 10 },
+  { category: 'fattening', mode: 'group', ameg: 'D', mg: 440000, dddvet: 20 }]);
+near(am.ti.weaned, 100 * (5750 + 120) / (1150 * 49), 1e-9, 'TI weaned');
+near(am.ti.suckling, 100 * 1000 / (1200 * 26), 1e-9, 'TI suckling from DDDvet');
+near(am.ti.fattening, 100 * (440000 / 700) / (1100 * 110), 1e-9, 'TI fattening from DDDvet');
+near(am.lifetime_ti, (am.ti.suckling * 26 + am.ti.weaned * 49 + am.ti.fattening * 110) / 185, 1e-9, 'lifetime TI');
+near(am.ameg_b_share, 120 / (5750 + 120 + 1000 + 440000 / 700), 1e-12, 'AMEG B share');
+near(am.group_share, (5750 + 440000 / 700) / (5750 + 120 + 1000 + 440000 / 700), 1e-12, 'group share');
+// Programme bounds by hand
+const pr = E.costPerAvoidedDay(10000, 0.13, 0.61, -2000, 1000, 3000);
+near(pr.gross[0], 3000 / 6100, 1e-12, 'gross lower'); near(pr.gross[1], 3000 / 1300, 1e-12, 'gross upper');
+near(pr.net[0], -1000 / 1300, 1e-12, 'net lower'); near(pr.net[1], 2000 / 1300, 1e-12, 'net upper');
+assert.deepStrictEqual(E.reductionInterval(S), [0.13, 0.61]);
+console.log('v2 engine: all tests OK (' + nCmp + ' shared vector values within tolerance; largest difference ' + maxAbs.toExponential(2) + ' absolute, ' + maxRel.toExponential(2) + ' relative)');

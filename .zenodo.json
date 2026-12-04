@@ -1,0 +1,15 @@
+{
+  "title": "Rachunek zdrowia stada: herd-health partial budget for pigs with evidence bounds, minimax regret and an antimicrobial-use indicator",
+  "upload_type": "software",
+  "description": "Open decision tool for antimicrobial stewardship in pig herds. A partial budget for finishing and nursery pigs; effect ranges derived from the published multi-herd programmes (Flemish programme, MINAPIG) as a ladder of identifying assumptions; bounds on net benefit, a minimax-regret decision and cost thresholds; seeded price risk; treatment incidence per 100 animal-days; programme-level cost per avoided treatment day. Bilingual web app (Polish, English), Python reference implementation, versioned model specification, evidence extraction sheet with source checks, shared test vectors.",
+  "creators": [
+    {
+      "name": "Kochanowski, Maciej",
+      "orcid": "0000-0002-9982-3028",
+      "affiliation": "Department of Bacteriology and Bacterial Animal Diseases, National Veterinary Research Institute, Puławy, Poland"
+    }
+  ],
+  "license": "MIT",
+  "keywords": ["pigs", "antimicrobial stewardship", "antimicrobial use", "treatment incidence", "partial budget", "partial identification", "minimax regret", "veterinary epidemiology"],
+  "language": "eng"
+}

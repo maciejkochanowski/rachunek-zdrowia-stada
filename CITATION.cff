@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Rachunek zdrowia stada: herd-health partial budget for pigs with evidence bounds, minimax regret and an antimicrobial-use indicator"
+version: 2.0.0
+license: MIT
+repository-code: "https://github.com/maciejkochanowski/rachunek-zdrowia-stada"
+url: "https://maciejkochanowski.github.io/rachunek-zdrowia-stada/v2/"
+authors:
+  - family-names: Kochanowski
+    given-names: Maciej
+    orcid: "https://orcid.org/0000-0002-9982-3028"
+    affiliation: "Department of Bacteriology and Bacterial Animal Diseases, National Veterinary Research Institute, Puławy, Poland"
+keywords:
+  - pigs
+  - antimicrobial stewardship
+  - antimicrobial use
+  - treatment incidence
+  - partial budget
+  - partial identification
+  - minimax regret
+  - veterinary epidemiology

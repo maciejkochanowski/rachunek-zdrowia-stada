@@ -1,0 +1,42 @@
+# Changelog
+
+## 2.0.0 (unreleased, branch v2-and-v1.1.1)
+
+Research version, published at `v2/` next to v1.1.1; the root address keeps v1.1.1.
+
+- Versioned model specification `spec/model-spec.json`, read by the app and by the Python reference.
+- Evidence library: `evidence/sources.csv`, `evidence/extraction.csv` (every number with source, location and a
+  short quote), `evidence/searches.md`, and `evidence/verify_extraction.py`, which checks each quote against a local
+  copy of the source.
+- Robustness ladder R0 to R4 for the finishing stage, bounds on net benefit, minimax-regret decision and cost
+  thresholds; seeded price risk (mulberry32, identical in JavaScript and Python).
+- Antimicrobial-use indicator: treatment incidence per 100 animal-days by group, from treatment days or from mg and
+  DDDvet, group share, AMEG category B share, time-weighted lifetime TI, reference values from EFFORT and MINAPIG.
+- Programme-level cost per avoided treatment day, as bounds.
+- Bilingual interface (Polish and English).
+- Python reference package `python/rzs`, shared test vectors, property tests, CI.
+- `docs/METHODS.md`, `VALIDATION.md`, `CITATION.cff`, `.zenodo.json`.
+
+## 1.1.1 (unreleased, branch v2-and-v1.1.1)
+
+Text and source corrections; the model is unchanged (all v1.1 tests pass).
+
+- Lung-lesion coefficient attributed to Thacker et al. (2002), which gives no primary citation, instead of
+  Straw et al. (1989).
+- Source of the maintenance-energy formula named (Lee et al. 2016, after NRC 2012).
+- Evidence texts: Flemish DID estimates (Rojo-Gimeno et al. 2016) for finisher ADG and mortality, with standard
+  errors; MINAPIG per-herd economics (15 of 33 farms lost); weaner results with the zinc oxide caveat.
+- The evidence button for finishing now fills a mortality reduction of 1.1 percentage points (difference in
+  differences against control herds) instead of 0.6 (before and after, unit not stated in the abstract). This is
+  the only change in what the app computes from a click; the model is unchanged.
+- Biocheck.UGent world averages updated to the values on the website on 4 December 2026 (74 % external,
+  69 % internal) with the date and number of checklists.
+- Treatment-days comparator: EFFORT median added with its definition.
+- Notes that the example data are illustrative, with public price sources (ZSRIR, Eurostat), and that several
+  defaults are assumptions.
+- README: sources completed, assumptions documented.
+- Footer: version 1.1.1 and a link to the research version.
+
+## 1.1 (3 December 2026)
+
+Sows, nursery and finishing; conference version.
