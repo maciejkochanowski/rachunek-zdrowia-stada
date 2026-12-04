@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (unreleased, branch v2-and-v1.1.1)
+## 2.0.0 (4 December 2026)
 
 Research version, published at `v2/` next to v1.1.1; the root address keeps v1.1.1.
 
@@ -17,7 +17,7 @@ Research version, published at `v2/` next to v1.1.1; the root address keeps v1.1
 - Python reference package `python/rzs`, shared test vectors, property tests, CI.
 - `docs/METHODS.md`, `VALIDATION.md`, `CITATION.cff`, `.zenodo.json`.
 
-## 1.1.1 (unreleased, branch v2-and-v1.1.1)
+## 1.1.1 (4 December 2026)
 
 Text and source corrections; the model is unchanged (all v1.1 tests pass).
 

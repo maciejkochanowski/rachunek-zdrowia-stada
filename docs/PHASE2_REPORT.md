@@ -1,6 +1,6 @@
 # Phase 2 report
 
-Date 4 December 2026. Branch `v2-and-v1.1.1`, working tree only: nothing is committed or pushed.
+Date 4 December 2026. Written before the commit; merged to `main` and released as v2.0.0 on 4 December 2026 after approval.
 
 ## 1. Verified (by running, or by opening the source)
 

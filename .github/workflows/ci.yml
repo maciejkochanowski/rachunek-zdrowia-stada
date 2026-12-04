@@ -32,6 +32,7 @@ jobs:
           HYPOTHESIS_PROFILE=frozen pytest -q
       - name: Validation scripts
         run: |
+          pip install numpy
           python evidence/collineau_s9_check.py
           python validation/d4_frozen_properties.py
           python validation/d1_d2_analyses.py
