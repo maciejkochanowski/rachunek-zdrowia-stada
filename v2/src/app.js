@@ -239,15 +239,33 @@
       return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
     }).join('') + '</select>';
   }
+  var SUBST = (function () {
+    var seen = {}, out = [];
+    SPEC.amu.dddvet.rows.forEach(function (r) { if (!seen[r[0]]) { seen[r[0]] = 1; out.push(r[0]); } });
+    Object.keys(SPEC.amu.dddvet.aliases).forEach(function (a) { out.push(a); });
+    return out.sort();
+  })();
+  function routesFor(sub) {
+    var name = SPEC.amu.dddvet.aliases[sub] || sub, rs = [];
+    SPEC.amu.dddvet.rows.forEach(function (r) { if (r[0] === name && r[2] !== null) rs.push(r[1]); });
+    if (rs.indexOf('Oral except premix') >= 0 && rs.indexOf('Premix') < 0) rs.push('Premix');
+    return rs;
+  }
   function amuRows() {
     return state.amu.rows.map(function (r, i) {
-      var rf = function (k, label) { return '<div class="field"><label>' + esc(T(label)) + '</label><div class="inp"><input data-scope="row" data-i="' + i + '" data-k="' + k + '" inputmode="decimal" value="' + esc(r[k] || '') + '"></div></div>'; };
+      var rf = function (k, label, ph) { return '<div class="field"><label>' + esc(T(label)) + '</label><div class="inp"><input data-scope="row" data-i="' + i + '" data-k="' + k + '" inputmode="decimal" value="' + esc(r[k] || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></div></div>'; };
+      var sub = r.substance || '', routes = sub ? routesFor(sub) : [], route = routes.indexOf(r.route) >= 0 ? r.route : (routes[0] || '');
+      var auto = sub ? Engine.amegCategory(SPEC, sub) : '';
+      var emaDdd = '';
+      if (sub && route) { try { emaDdd = nf(Engine.dddvet(SPEC, sub, route), 1) + ' ' + T('amu_auto'); } catch (e) { emaDdd = ''; } }
       return '<div class="amurow">' +
         '<div class="field"><label>' + esc(T('amu_cat')) + '</label>' + sel(i, 'category', CATS.map(function (c) { return [c, T('c_' + c)]; }), r.category) + '</div>' +
         '<div class="field"><label>' + esc(T('amu_mode')) + '</label>' + sel(i, 'mode', [['group', T('amu_group')], ['individual', T('amu_ind')]], r.mode) + '</div>' +
-        '<div class="field"><label>' + esc(T('amu_ameg')) + '</label>' + sel(i, 'ameg', [['', '–'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']], r.ameg) + '</div>' +
+        '<div class="field"><label>' + esc(T('amu_sub')) + '</label>' + sel(i, 'substance', [['', T('amu_other')]].concat(SUBST.map(function (x) { return [x, x]; })), sub) + '</div>' +
+        '<div class="field"><label>' + esc(T('amu_ameg')) + '</label>' + sel(i, 'ameg', [['', auto ? auto + ' (' + T('amu_auto') + ')' : '–'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']], r.ameg) + '</div>' +
         '<div class="field"><label>' + esc(T('amu_entry')) + '</label>' + sel(i, 'entry', [['days', T('amu_by_days')], ['mg', T('amu_by_mg')]], r.entry) + '</div>' +
-        (r.entry === 'mg' ? rf('mg', 'amu_mg') + rf('dddvet', 'amu_ddd') : rf('animals', 'amu_n') + rf('days', 'amu_d')) +
+        (r.entry === 'mg' ? (sub ? '<div class="field"><label>' + esc(T('amu_route')) + '</label>' + sel(i, 'route', routes.map(function (x) { return [x, T('rt_' + x.replace(/ /g, '_'))]; }), route) + '</div>' : '') +
+          rf('mg', 'amu_mg') + rf('dddvet', 'amu_ddd', emaDdd) : rf('animals', 'amu_n') + rf('days', 'amu_d')) +
         '<button type="button" class="del" data-act="delrow" data-i="' + i + '">' + esc(T('amu_del')) + '</button></div>';
     }).join('');
   }
@@ -266,8 +284,14 @@
     state.amu.rows.forEach(function (r) {
       if (!(r.category in cats)) return;
       var o = { category: r.category, mode: r.mode, ameg: r.ameg };
-      if (r.entry === 'mg') { if (!(P(r.mg) > 0) || !(P(r.dddvet) > 0)) return; o.mg = P(r.mg); o.dddvet = P(r.dddvet); }
-      else { o.animals = Z(r.animals); o.days = Z(r.days); }
+      if (r.substance) o.substance = r.substance;
+      if (r.entry === 'mg') {
+        if (!(P(r.mg) > 0)) return;
+        o.mg = P(r.mg);
+        if (P(r.dddvet) > 0) o.dddvet = P(r.dddvet);
+        else if (r.substance) { var rs = routesFor(r.substance); o.route = rs.indexOf(r.route) >= 0 ? r.route : rs[0]; try { if (!(Engine.dddvet(SPEC, r.substance, o.route) > 0)) return; } catch (e) { return; } }
+        else return;
+      } else { o.animals = Z(r.animals); o.days = Z(r.days); }
       rows.push(o);
     });
     if (!Object.keys(cats).length) return null;
@@ -348,7 +372,7 @@
     else if (sc === 'assume') state.assume[k] = el.value;
     else if (sc === 'change') state.change[state.stage][k] = el.value;
     else if (sc === 'cat') { var c = el.getAttribute('data-c'); state.amu.cats[c] = state.amu.cats[c] || {}; state.amu.cats[c][k] = el.value; }
-    else if (sc === 'row') { state.amu.rows[+el.getAttribute('data-i')][k] = el.value; if (k === 'entry') { store(); document.getElementById('amu-rows').innerHTML = amuRows(); } }
+    else if (sc === 'row') { state.amu.rows[+el.getAttribute('data-i')][k] = el.value; if (k === 'entry' || k === 'substance' || k === 'route') { store(); document.getElementById('amu-rows').innerHTML = amuRows(); } }
     else if (sc === 'prog') state.prog[k] = el.value;
     schedule();
   });
@@ -389,9 +413,9 @@
     state.change.nur = { dAdg: '10', dMort: '0,5', dFcr: '', dVet: '2', costPerPig: '1', oneOff: '8000', years: '5' };
     /* antimicrobial use of the same finishing herd over one year: 1000 pigs placed, 106 days each, about 290 present */
     state.amu.cats = { suckling: {}, weaned: {}, fattening: { animals: '290', period: '365', stage: '106' }, sows: {} };
-    state.amu.rows = [{ category: 'fattening', mode: 'group', ameg: 'D', entry: 'days', animals: '1000', days: '3' },
-                      { category: 'fattening', mode: 'individual', ameg: 'B', entry: 'days', animals: '30', days: '3' },
-                      { category: 'fattening', mode: 'individual', ameg: 'D', entry: 'days', animals: '80', days: '4' }];
+    state.amu.rows = [{ category: 'fattening', mode: 'group', substance: 'Doxycycline', ameg: '', entry: 'days', animals: '1000', days: '3' },
+                      { category: 'fattening', mode: 'individual', substance: 'Enrofloxacin', ameg: '', entry: 'days', animals: '30', days: '3' },
+                      { category: 'fattening', mode: 'individual', substance: 'Procaine benzylpenicillin', ameg: '', entry: 'days', animals: '80', days: '4' }];
   }
 
   renderShell();

@@ -1,5 +1,5 @@
 {
- "spec_version": "2.1.0",
+ "spec_version": "2.2.0",
  "tolerance": {
   "relative": 1e-09,
   "absolute": 1e-06
@@ -34714,6 +34714,88 @@
     "group_share": 0.8486011859510415,
     "ameg_b_share": 0.018359434392580205,
     "lifetime_ti": 3.518437692350736
+   }
+  },
+  {
+   "categories": {
+    "suckling": {
+     "animal_days": 31200,
+     "stage_days": 26
+    },
+    "weaned": {
+     "animal_days": 56350,
+     "stage_days": 49
+    },
+    "fattening": {
+     "animal_days": 121000,
+     "stage_days": 110
+    },
+    "sows": {
+     "animal_days": 36500,
+     "stage_days": null
+    }
+   },
+   "rows": [
+    {
+     "category": "weaned",
+     "mode": "group",
+     "substance": "Colistin",
+     "route": "Oral except premix",
+     "mg": 40000
+    },
+    {
+     "category": "weaned",
+     "mode": "group",
+     "substance": "Ampicillin",
+     "route": "Premix",
+     "mg": 120000
+    },
+    {
+     "category": "fattening",
+     "mode": "group",
+     "substance": "Tiamulin",
+     "route": "Premix",
+     "mg": 300000
+    },
+    {
+     "category": "fattening",
+     "mode": "individual",
+     "substance": "Amoxicillin + clavulanic acid",
+     "route": "Parenteral",
+     "mg": 9000
+    },
+    {
+     "category": "fattening",
+     "mode": "group",
+     "substance": "Lincomycin_spec",
+     "route": "Premix",
+     "mg": 50000
+    },
+    {
+     "category": "sows",
+     "mode": "individual",
+     "substance": "Oxytetracycline",
+     "animals": 5,
+     "days": 4
+    }
+   ],
+   "out": {
+    "treatment_days": {
+     "suckling": 0.0,
+     "weaned": 1714.2857142857142,
+     "fattening": 1561.89553525358,
+     "sows": 20.0
+    },
+    "ti": {
+     "suckling": 0.0,
+     "weaned": 3.0422106730891114,
+     "fattening": 1.2908227564079173,
+     "sows": 0.0547945205479452
+    },
+    "total_treatment_days": 3296.181249539294,
+    "group_share": 0.9851669395105074,
+    "ameg_b_share": 0.34672157152064365,
+    "lifetime_ti": 1.57329095235804
    }
   }
  ],

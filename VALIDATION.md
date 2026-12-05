@@ -1,7 +1,7 @@
 # Validation report
 
-Plan frozen in `DESIGN.md` section 5 (approved 4 December 2026). Results of 4 December 2026, specification 2.1.0
-(the D1 to D3 results are unchanged from 2.0.0; D4 was rerun on 2.1.0).
+Plan frozen in `DESIGN.md` section 5 (approved 4 December 2026). Results of 4 December 2026, specification 2.2.0
+(the D1 and D2 results are unchanged from 2.0.0; D3 and D4 were rerun on 2.2.0).
 A test with an unresolved input ambiguity is reported as INCONCLUSIVE, not tuned. No herd data of our own were used.
 
 | Test | Result | One-line reason |
@@ -14,7 +14,7 @@ A test with an unresolved input ambiguity is reported as INCONCLUSIVE, not tuned
 | D3a TI implementation | PASS | hand-computed vectors agree to 1e-9 in both implementations |
 | D3b reference values shown to users | PASS | all values and definitions match the sources |
 | D3c national ESUAvet comparison | NOT RUN | Polish ESUAvet pig values not obtained |
-| D4 cross-implementation agreement and v1.1 regression | PASS | 15 634 values, largest difference 2.3e-13 absolute, 1.5e-16 relative |
+| D4 cross-implementation agreement and v1.1 regression | PASS | 15 646 values, largest difference 2.3e-13 absolute, 1.5e-16 relative |
 | D4 properties as frozen | FAIL for two of seven properties | monotonicity in ADG and in mortality does not hold unconditionally; every violation is explained by a stated economic condition |
 
 ## D1a-0: data integrity (PASS)
@@ -82,13 +82,14 @@ predictive distributions. Production and economic outcomes: NOT ESTIMABLE, as de
 
 ## D3: treatment incidence
 
-- D3a (PASS). Hand-computed vectors (counted treatment days and DDDvet-derived days, group and AMEG B shares,
-  time-weighted lifetime TI) agree to 1e-9 in `python/tests/test_reference.py` and `v2/tests/test.js`. EFFORT
+- D3a (PASS). Hand-computed vectors (counted treatment days and DDDvet-derived days, EMA look-ups including the
+  premix fallback and combination rows, group and AMEG B shares, time-weighted lifetime TI) agree to 1e-9 in `python/tests/test_reference.py` and `v2/tests/test.js`. EFFORT
   supplementary tables S2 and S3 were not opened, so no worked examples from them were added.
 - D3b (PASS). Reference values shown to users equal the sources and carry their definitions: EFFORT TI200 DDDvet,
   group treatments, median 9.2 (P10 0.0, P90 46.6, maximum 113.6); purchase data 7.1 (0.2 to 35.6, maximum 96.4);
   MINAPIG TI200d 247.3 (92.7; 451.8) before and 160.2 (59.7; 303.6) after, per 1000 pig-days. Checked by
-  `evidence/verify_extraction.py` (47 of 47 checked items found in the sources) and by
+  `evidence/verify_extraction.py` (49 of 49 checked items found in the sources, including the 115 EMA pig DDDvet
+  rows re-parsed from the PDF and the 52 AMEG substances found in Table A2) and by
   `test_numbers_in_spec_evidence_match_extraction_sheet`.
 - D3c (NOT RUN). ESUAvet use data for Polish pigs were not obtained; no comparison is claimed.
 
@@ -96,7 +97,7 @@ predictive distributions. Production and economic outcomes: NOT ESTIMABLE, as de
 
 - Shared vectors (PASS). `tests/vectors/cross_impl.json` (309 growing-stage runs, 56 sow runs, break-even, signal,
   42 ladders, mulberry32 sequences, bootstrap draws, percentiles, a 400-draw price simulation, two R4 sensitivity
-  analyses, AMU and programme cases): 15 634 numbers, largest difference 2.3e-13 absolute and 1.5e-16 relative, against the frozen
+  analyses, AMU cases with EMA look-ups, programme cases): 15 646 numbers, largest difference 2.3e-13 absolute and 1.5e-16 relative, against the frozen
   tolerance of 1e-9 relative or 1e-6 PLN absolute. The price generator produces identical sequences.
 - v1.1 regression (PASS). Every hand check of `tests/test.js` runs in `python/tests/test_v11_regression.py`, and
   the values printed by v1.1 are reproduced exactly (net 1452 PLN, break-even fraction 77 %, half effect −1773,

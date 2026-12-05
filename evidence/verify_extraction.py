@@ -10,6 +10,7 @@ redistribute them). Expected names:
     R20.txt                                     (PMC7050127 article text)
     apri_ap_ina.json apri_ap_anouta.json        (Eurostat API responses, URLs in sources.csv)
     apri_pi_outa.json apri_pi_ina.json          (Eurostat price indices)
+    EMA_DDD.pdf EMA_AMEG.pdf                    (EMA documents, URLs in sources.csv)
 Use fetch_open_sources.py to create the .txt and .json files.
 
 A quote counts as found if it occurs in the source text after all whitespace is removed
@@ -128,6 +129,22 @@ def main(src_dir):
             checked += 1
             failures += not ok
             print(f"{'OK      ' if ok else 'MISMATCH'} {rid}: {len(stored)} years recomputed from the Eurostat responses")
+            continue
+        if check == "dddcsv":
+            import importlib.util
+            spec_ = importlib.util.spec_from_file_location("bet", HERE / "build_ema_tables.py")
+            bet = importlib.util.module_from_spec(spec_)
+            spec_.loader.exec_module(bet)
+            if not (src_dir / "EMA_DDD.pdf").exists() or not (src_dir / "EMA_AMEG.pdf").exists():
+                print(f"MISSING  {rid}: EMA_DDD.pdf or EMA_AMEG.pdf not in {src_dir}")
+                continue
+            parsed = bet.pig_rows(src_dir / "EMA_DDD.pdf")
+            stored = list(csv.DictReader(open(HERE / "ema_dddvet_pigs.csv", encoding="utf-8")))
+            n, missing = bet.check_ameg(src_dir / "EMA_AMEG.pdf")
+            ok = parsed == stored and not missing
+            checked += 1
+            failures += not ok
+            print(f"{'OK      ' if ok else 'MISMATCH'} {rid}: {len(stored)} DDDvet rows re-parsed; {n} AMEG substances in Table A2" + (f", missing {missing}" if missing else ""))
             continue
         t = load(sid)
         if t is None:

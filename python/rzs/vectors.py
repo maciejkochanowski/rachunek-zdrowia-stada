@@ -144,7 +144,14 @@ def build():
             dict(category="suckling", mode="individual", ameg="C", mg=20000, dddvet=10),
             dict(category="fattening", mode="group", ameg="D", mg=440000, dddvet=20),
             dict(category="sows", mode="individual", ameg="B", animals=6, days=3)]
-    v["herd_amu"] = [{"categories": cats, "rows": rows, "out": amu.herd_amu(cats, rows, s)}]
+    rows_ema = [dict(category="weaned", mode="group", substance="Colistin", route="Oral except premix", mg=40000),
+                dict(category="weaned", mode="group", substance="Ampicillin", route="Premix", mg=120000),
+                dict(category="fattening", mode="group", substance="Tiamulin", route="Premix", mg=300000),
+                dict(category="fattening", mode="individual", substance="Amoxicillin + clavulanic acid", route="Parenteral", mg=9000),
+                dict(category="fattening", mode="group", substance="Lincomycin_spec", route="Premix", mg=50000),
+                dict(category="sows", mode="individual", substance="Oxytetracycline", animals=5, days=4)]
+    v["herd_amu"] = [{"categories": cats, "rows": rows, "out": amu.herd_amu(cats, rows, s)},
+                     {"categories": cats, "rows": rows_ema, "out": amu.herd_amu(cats, rows_ema, s)}]
 
     r_lo, r_hi = programme.reduction_interval(s)
     v["programme"] = [{"in": [td, r_lo, r_hi, L, U, c], "out": programme.cost_per_avoided_day(td, r_lo, r_hi, L, U, c)}

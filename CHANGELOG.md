@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.0 (5 December 2026)
+
+- EMA pig DDDvet table (EMA/224954/2016, 115 rows) and AMEG categories (EMA/CVMP/CHMP/682198/2017-Rev1,
+  9 September 2025) included: choosing a substance and route fills the DDDvet and the AMEG category; values entered
+  by the user still take precedence. `evidence/build_ema_tables.py` rebuilds `evidence/ema_dddvet_pigs.csv` from
+  the PDF and checks `evidence/ameg_categories.csv` against Annex 2, Table A2.
+- Example antimicrobial-use data use named substances.
+- Specification 2.2.0; 49 checked evidence items; vectors and tests updated.
+
 ## 2.1.0 (4 December 2026)
 
 Stronger evidence for two assumptions of 2.0.0.

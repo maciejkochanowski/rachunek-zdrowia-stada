@@ -1,6 +1,6 @@
 # Methods
 
-Model specification version 2.1.0 (`spec/model-spec.json`). Both implementations read the same specification:
+Model specification version 2.2.0 (`spec/model-spec.json`). Both implementations read the same specification:
 the JavaScript app (`src/model.js` for the v1.1 partial budget, `v2/src/engine.js` for the new layers) and the
 Python reference (`python/rzs`). Every number in the specification has a provenance key into
 `evidence/extraction.csv` or a status (assumption, convention, definition).
@@ -129,15 +129,24 @@ adoption nor rejection.
 
 Treatment days of a row are counted (treated animals times days) or derived from the amount of active substance:
 `DDD count = mg / (DDDvet x standard weight)`, with standard weights 2, 7, 35, 60 and 220 kg for suckling
-piglets, weaners, finishers, gilts and sows (Raasch et al. 2020). Treatment incidence of a group
-`TI = 100 x treatment days / (average animals x days in the period)`. The lifetime indicator is the mean of the
-group TIs weighted by the days a pig spends in each group, `sum(TI_c d_c) / sum(d_c)`; it is labelled as such
-because the EFFORT TI200 computation (Sarrazin et al. 2019) was not reproduced. The tool also reports the
-share of group treatment and the share of AMEG category B (quinolones, 3rd and 4th generation cephalosporins,
-polymyxins, as given in the EMA press release on the categorisation). DDDvet values and other AMEG categories
-are entered by the user, because the EMA documents EMA/224954/2016 and EMA/CVMP/CHMP/682198/2017 were not
-obtained. Reference values (EFFORT medians and percentiles; MINAPIG TI200d medians and quartiles) are shown
-with their definitions; they use different doses, periods and treatment scope and are only indicative.
+piglets, weaners, finishers, gilts and sows (Raasch et al. 2020). DDDvet values for pigs are the 115 rows of the EMA
+table (EMA/224954/2016, 28 April 2016, pages 4 to 12), by substance and route (oral except premix, premix,
+parenteral). As the EMA document prescribes, premixes of a substance without a premix value use the oral value, and
+combination products use the rows marked with a suffix (for example `Lincomycin_spec`, `Sulfadiazine_TMP`).
+Amoxicillin with clavulanic acid uses the amoxicillin rows, which EMA states include that combination. Three
+long-acting macrolides have no assigned value and cannot be entered by mass. A DDDvet entered by the user takes
+precedence. EMA stresses that DDDvet is a technical unit for reporting and not a recommended or prescribed dose.
+
+Treatment incidence of a group is `TI = 100 x treatment days / (average animals x days in the period)`. The lifetime
+indicator is the mean of the group TIs weighted by the days a pig spends in each group, `sum(TI_c d_c) / sum(d_c)`;
+it is labelled as such because the EFFORT TI200 computation (Sarrazin et al. 2019) was not reproduced. The tool
+reports the share of group treatment and the share of AMEG category B. AMEG categories come from the categorisation
+EMA/CVMP/CHMP/682198/2017-Rev1 (9 September 2025): the class of each substance follows Table 1, and every one of the
+52 substances offered is listed in Annex 2, Table A2 (`evidence/ameg_categories.csv`, checked by
+`evidence/build_ema_tables.py`). Amoxicillin alone is category D, with clavulanic acid C; spectinomycin is D,
+the other aminoglycosides including paromomycin C. A category entered by the user takes precedence. Reference values
+(EFFORT medians and percentiles; MINAPIG TI200d medians and quartiles) are shown with their definitions; they use
+different doses, periods and treatment scope and are only indicative.
 
 ## 7. Cost per avoided treatment day (programme level)
 

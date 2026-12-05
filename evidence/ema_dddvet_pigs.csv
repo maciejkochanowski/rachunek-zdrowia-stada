@@ -1,0 +1,116 @@
+substance,class,route,dddvet_mg_per_kg,dcdvet_mg_per_kg,exception
+Amoxicillin,Penicillins with extended spectrum,Oral except premix,17,75,
+Amoxicillin,Penicillins with extended spectrum,Premix,17,179,
+Amoxicillin,Penicillins with extended spectrum,Parenteral,8.9,27,
+Ampicillin,Penicillins with extended spectrum,Oral except premix,30,130,
+Ampicillin,Penicillins with extended spectrum,Parenteral,12,41,
+Apramycin,Aminoglycosides,Oral except premix,9.0,71,
+Apramycin,Aminoglycosides,Premix,9.0,153,
+Benzathine benzylpenicillin_combi,Beta-lactamase sensitive penicillins,Parenteral,5.4,11,yes
+Benzylpenicillin,Beta-lactamase sensitive penicillins,Oral except premix,48,168,
+Benzylpenicillin,Beta-lactamase sensitive penicillins,Parenteral,12,48,
+Cefalexin,First-generation cephalosporins,Oral except premix,30,630,
+Cefquinome,Fourth-generation cephalosporins,Parenteral,1.9,7.1,
+Ceftiofur,Third-generation cephalosporins,Parenteral,3.0,9.0,
+Ceftiofur_LA,Third-generation cephalosporins,Parenteral,0.8,5.0,yes
+Chlortetracycline,Tetracyclines,Oral except premix,31,183,
+Chlortetracycline,Tetracyclines,Premix,31,230,
+Colistin,Polymyxins,Oral except premix,5.0,25,
+Colistin,Polymyxins,Premix,5.0,47,
+Colistin,Polymyxins,Parenteral,2.7,12,
+Danofloxacin,Fluoroquinolones,Parenteral,1.2,3.8,
+Dihydrostreptomycin,Aminoglycosides,Oral except premix,41,132,
+Dihydrostreptomycin,Aminoglycosides,Parenteral,20,70,
+Doxycycline,Tetracyclines,Oral except premix,11,50,
+Doxycycline,Tetracyclines,Premix,11,83,
+Doxycycline,Tetracyclines,Parenteral,5.0,23,
+Enrofloxacin,Fluoroquinolones,Oral except premix,2.5,10,
+Enrofloxacin,Fluoroquinolones,Parenteral,3.4,11,
+Erythromycin_combi,Macrolides,Oral except premix,22,65,yes
+Erythromycin,Macrolides,Parenteral,21,74,
+Florfenicol,Amphenicols,Oral except premix,10,50,
+Florfenicol,Amphenicols,Premix,10,50,
+Florfenicol,Amphenicols,Parenteral,9.5,30,
+Flumequine,Other quinolones,Oral except premix,16,65,
+Flumequine,Other quinolones,Parenteral,23,90,
+Gamithromycin_LA,Macrolides,Parenteral,,,yes
+Gentamicin,Aminoglycosides,Oral except premix,1.4,2.9,
+Gentamicin,Aminoglycosides,Parenteral,6.1,22,
+Kanamycin,Aminoglycosides,Parenteral,28,96,
+Lincomycin,Lincosamides,Oral except premix,7.6,70,
+Lincomycin_spec,Lincosamides,Oral except premix,2.2,24,yes
+Lincomycin,Lincosamides,Premix,7.6,134,
+Lincomycin_spec,Lincosamides,Premix,2.2,27,yes
+Lincomycin,Lincosamides,Parenteral,10,54,
+Lincomycin_spec,Lincosamides,Parenteral,7.8,37,yes
+Marbofloxacin,Fluoroquinolones,Parenteral,2.0,6.8,
+Neomycin,Aminoglycosides,Oral except premix,25,118,
+Neomycin,Aminoglycosides,Premix,25,131,
+Neomycin_combi,Aminoglycosides,Parenteral,6.7,20,yes
+Oxolinic acid,Other quinolones,Oral except premix,26,99,
+Oxolinic acid,Other quinolones,Premix,26,101,
+Oxytetracycline,Tetracyclines,Oral except premix,26,92,
+Oxytetracycline,Tetracyclines,Premix,26,282,
+Oxytetracycline,Tetracyclines,Parenteral,7.5,24,
+Paromomycin,Other antibacterials,Oral except premix,26,251,
+Paromomycin,Other antibacterials,Premix,26,291,
+Paromomycin,Other antibacterials,Parenteral,14,56,
+Penethamate hydriodide,Beta-lactamase sensitive penicillins,Parenteral,28,83,
+Phenoxymethylpenicillin,Beta-lactamase sensitive penicillins,Premix,10,280,
+Procaine benzylpenicillin,Beta-lactamase sensitive penicillins,Parenteral,13,47,
+Spectinomycin,Other antibacterials,Oral except premix,33,126,
+Spectinomycin_linc,Other antibacterials,Oral except premix,3.4,39,yes
+Spectinomycin_linc,Other antibacterials,Premix,3.4,27,yes
+Spectinomycin,Other antibacterials,Parenteral,40,120,
+Spectinomycin_linc,Other antibacterials,Parenteral,17,84,yes
+Spiramycin,Macrolides,Oral except premix,25,111,
+Spiramycin,Macrolides,Premix,25,278,
+Spiramycin,Macrolides,Parenteral,24,42,
+Sulfachlorpyridazine_TMP,Sulfonamides,Oral except premix,20,80,yes
+Sulfadiazine_TMP,Sulfonamides,Oral except premix,23,118,yes
+Sulfadiazine_TMP,Sulfonamides,Premix,23,130,yes
+Sulfadiazine_TMP,Sulfonamides,Parenteral,14,42,yes
+Sulfadimethoxine,Sulfonamides,Oral except premix,48,187,
+Sulfadimethoxine_TMP,Sulfonamides,Oral except premix,24,94,yes
+Sulfadimethoxine,Sulfonamides,Premix,48,500,
+Sulfadimethoxine_TMP,Sulfonamides,Premix,24,172,yes
+Sulfadimethoxine,Sulfonamides,Parenteral,30,90,
+Sulfadimethoxine_TMP,Sulfonamides,Parenteral,19,56,yes
+Sulfadimidine,Sulfonamides,Oral except premix,92,413,
+Sulfadimidine_TMP,Sulfonamides,Oral except premix,23,135,yes
+Sulfadimidine,Sulfonamides,Premix,92,291,
+Sulfadimidine,Sulfonamides,Parenteral,101,364,
+Sulfadimidine_TMP,Sulfonamides,Parenteral,16,65,yes
+Sulfadoxine_TMP,Sulfonamides,Oral except premix,25,100,yes
+Sulfadoxine_TMP,Sulfonamides,Parenteral,14,49,yes
+Sulfaguanidine,Sulfonamides,Oral except premix,54,189,
+Sulfamerazine_combi,Sulfonamides,Oral except premix,13,75,yes
+Sulfamerazine_combi,Sulfonamides,Premix,13,75,yes
+Sulfamethoxazole_TMP,Sulfonamides,Oral except premix,20,92,yes
+Sulfamethoxazole_TMP,Sulfonamides,Premix,20,113,yes
+Sulfamethoxazole_TMP,Sulfonamides,Parenteral,20,100,yes
+Sulfamethoxypyridazine_combi,Sulfonamides,Oral except premix,20,80,yes
+Sulfamethoxypyridazine_TMP,Sulfonamides,Oral except premix,23,93,yes
+Sulfamethoxypyridazine,Sulfonamides,Parenteral,51,278,
+Sulfamonomethoxine_combi,Sulfonamides,Premix,9.4,80,yes
+Tetracycline,Tetracyclines,Oral except premix,49,208,
+Tetracycline,Tetracyclines,Premix,49,340,
+Thiamphenicol,Amphenicols,Oral except premix,35,140,
+Thiamphenicol,Amphenicols,Parenteral,75,300,
+Tiamulin,Pleuromutilins,Oral except premix,9.7,68,
+Tiamulin,Pleuromutilins,Premix,9.7,81,
+Tiamulin,Pleuromutilins,Parenteral,12,22,
+Tildipirosin_LA,Macrolides,Parenteral,,,yes
+Tilmicosin,Macrolides,Oral except premix,15,144,
+Tilmicosin,Macrolides,Premix,15,225,
+Trimethoprim_sulfa,Trimethoprim and derivatives,Oral except premix,4.7,22,yes
+Trimethoprim_sulfa,Trimethoprim and derivatives,Premix,4.7,28,yes
+Trimethoprim_sulfa,Trimethoprim and derivatives,Parenteral,3.0,11,yes
+Tulathromycin_LA,Macrolides,Parenteral,,,yes
+Tylosin,Macrolides,Oral except premix,12,129,
+Tylosin,Macrolides,Premix,12,98,
+Tylosin,Macrolides,Parenteral,13,52,
+Tylvalosin,Macrolides,Oral except premix,3.6,26,
+Tylvalosin,Macrolides,Premix,3.6,27,
+Valnemulin,Pleuromutilins,Oral except premix,5.3,131,
+Valnemulin,Pleuromutilins,Premix,5.3,83,

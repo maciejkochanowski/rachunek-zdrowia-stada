@@ -1,0 +1,53 @@
+substance,ameg_category,ameg_class,table_a2_name
+Amoxicillin,D,"Aminopenicillins, without beta-lactamase inhibitors",amoxicillin
+Amoxicillin + clavulanic acid,C,"Aminopenicillins, in combination with beta-lactamase inhibitors",amoxicillin + clavulanic acid
+Ampicillin,D,"Aminopenicillins, without beta-lactamase inhibitors",ampicillin
+Apramycin,C,Aminoglycosides (except spectinomycin),apramycin
+Benzathine benzylpenicillin,D,"Penicillins: natural, narrow-spectrum penicillins",benzathine benzylpenicillin
+Benzylpenicillin,D,"Penicillins: natural, narrow-spectrum penicillins",benzylpenicillin
+Cefalexin,C,"Cephalosporins, 1st- and 2nd-generation, and cephamycins",cefalexin
+Cefquinome,B,"Cephalosporins, 3rd- and 4th-generation, except combinations with beta-lactamase inhibitors",cefquinome
+Ceftiofur,B,"Cephalosporins, 3rd- and 4th-generation, except combinations with beta-lactamase inhibitors",ceftiofur
+Chlortetracycline,D,Tetracyclines,chlortetracycline
+Colistin,B,Polymyxins,colistin
+Danofloxacin,B,Quinolones: fluoroquinolones and other quinolones,danofloxacin
+Dihydrostreptomycin,C,Aminoglycosides (except spectinomycin),dihydrostreptomycin
+Doxycycline,D,Tetracyclines,doxycycline
+Enrofloxacin,B,Quinolones: fluoroquinolones and other quinolones,enrofloxacin
+Erythromycin,C,Macrolides,erythromycin
+Florfenicol,C,Amphenicols,florfenicol
+Flumequine,B,Quinolones: fluoroquinolones and other quinolones,flumequine
+Gamithromycin,C,Macrolides,gamithromycin
+Gentamicin,C,Aminoglycosides (except spectinomycin),gentamicin
+Kanamycin,C,Aminoglycosides (except spectinomycin),kanamycin
+Lincomycin,C,Lincosamides,lincomycin
+Marbofloxacin,B,Quinolones: fluoroquinolones and other quinolones,marbofloxacin
+Neomycin,C,Aminoglycosides (except spectinomycin),neomycin
+Oxolinic acid,B,Quinolones: fluoroquinolones and other quinolones,oxolinic acid
+Oxytetracycline,D,Tetracyclines,oxytetracycline
+Paromomycin,C,Aminoglycosides (except spectinomycin),paromomycin
+Penethamate hydriodide,D,"Penicillins: natural, narrow-spectrum penicillins",penethamate hydriodide
+Phenoxymethylpenicillin,D,"Penicillins: natural, narrow-spectrum penicillins",phenoxymethylpenicillin
+Procaine benzylpenicillin,D,"Penicillins: natural, narrow-spectrum penicillins",procaine benzylpenicillin
+Spectinomycin,D,Aminoglycosides: spectinomycin only,spectinomycin
+Spiramycin,C,Macrolides,spiramycin
+Sulfachlorpyridazine,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfachlorpyridazine
+Sulfadiazine,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfadiazine
+Sulfadimethoxine,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfadimethoxine
+Sulfadimidine,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfadimidine
+Sulfadoxine,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfadoxine
+Sulfaguanidine,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfaguanidine
+Sulfamerazine,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfamerazine
+Sulfamethoxazole,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfamethoxazole
+Sulfamethoxypyridazine,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfamethoxypyridazine
+Sulfamonomethoxine,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",sulfamonomethoxine
+Tetracycline,D,Tetracyclines,tetracycline
+Thiamphenicol,C,Amphenicols,thiamphenicol
+Tiamulin,C,Pleuromutilins,tiamulin
+Tildipirosin,C,Macrolides,tildipirosin
+Tilmicosin,C,Macrolides,tilmicosin
+Trimethoprim,D,"Sulfonamides, dihydrofolate reductase inhibitors and combinations",trimethoprim
+Tulathromycin,C,Macrolides,tulathromycin
+Tylosin,C,Macrolides,tylosin
+Tylvalosin,C,Macrolides,tylvalosin
+Valnemulin,C,Pleuromutilins,valnemulin

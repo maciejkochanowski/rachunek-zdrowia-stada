@@ -92,4 +92,13 @@ const pr = E.costPerAvoidedDay(10000, 0.13, 0.61, -2000, 1000, 3000);
 near(pr.gross[0], 3000 / 6100, 1e-12, 'gross lower'); near(pr.gross[1], 3000 / 1300, 1e-12, 'gross upper');
 near(pr.net[0], -1000 / 1300, 1e-12, 'net lower'); near(pr.net[1], 2000 / 1300, 1e-12, 'net upper');
 assert.deepStrictEqual(E.reductionInterval(S), [0.13, 0.61]);
+// EMA DDDvet lookup and AMEG categories
+assert.strictEqual(E.dddvet(S, 'Colistin', 'Oral except premix'), 5.0);
+assert.strictEqual(E.dddvet(S, 'Ampicillin', 'Premix'), 30, 'premix falls back to oral except premix');
+assert.strictEqual(E.dddvet(S, 'Amoxicillin + clavulanic acid', 'Parenteral'), 8.9);
+assert.strictEqual(E.amegCategory(S, 'Ceftiofur_LA'), 'B');
+assert.strictEqual(E.amegCategory(S, 'Amoxicillin + clavulanic acid'), 'C');
+const am2 = E.herdAmu(S, { weaned: { animal_days: 50000, stage_days: 50 } }, [{ category: 'weaned', mode: 'group', substance: 'Colistin', route: 'Oral except premix', mg: 35000 }]);
+near(am2.ti.weaned, 100 * (35000 / (5.0 * 7)) / 50000, 1e-12, 'TI from EMA DDDvet');
+assert.strictEqual(am2.ameg_b_share, 1);
 console.log('v2 engine: all tests OK (' + nCmp + ' shared vector values within tolerance; largest difference ' + maxAbs.toExponential(2) + ' absolute, ' + maxRel.toExponential(2) + ' relative)');

@@ -1,15 +1,44 @@
 """Herd antimicrobial use: treatment incidence per 100 animal-days.
 
 Treatment days of a row are either counted (animals x days) or derived from the amount of
-active substance: DDD count = mg / (DDDvet mg/kg/day x standard weight kg). DDDvet values are
-entered by the user; the EMA tables are not part of this package (see spec 'amu.dddvet').
+active substance: DDD count = mg / (DDDvet mg/kg/day x standard weight kg). DDDvet comes from the
+EMA pig table in the spec (substance and route) unless the row gives its own value. The AMEG
+category comes from the substance (spec 'amu.ameg') unless the row gives it.
 """
 from .spec import load, value
 
 
+def dddvet(substance, route, spec=None):
+    """EMA DDDvet for pigs (mg/kg); premix falls back to 'Oral except premix' (EMA rule). None if not assigned."""
+    d = (spec or load())["amu"]["dddvet"]
+    name = d["aliases"].get(substance, substance)
+    table = {(r[0], r[1]): r[2] for r in d["rows"]}
+    if (name, route) in table:
+        return table[(name, route)]
+    if route == "Premix" and (name, "Oral except premix") in table:
+        return table[(name, "Oral except premix")]
+    raise KeyError(f"no EMA DDDvet for {substance} ({route})")
+
+
+def ameg_category(substance, spec=None):
+    subs = (spec or load())["amu"]["ameg"]["substances"]
+    return subs.get(substance, subs.get(substance.split("_")[0], ""))
+
+
+def resolve(row, spec=None):
+    """Fill dddvet and ameg from the substance when the row does not give them."""
+    r = dict(row)
+    if r.get("substance"):
+        if r.get("mg") is not None and not r.get("dddvet"):
+            r["dddvet"] = dddvet(r["substance"], r.get("route", "Oral except premix"), spec)
+        if not r.get("ameg"):
+            r["ameg"] = ameg_category(r["substance"], spec)
+    return r
+
+
 def treatment_days(row, weights):
     if row.get("mg") is not None:
-        ddd = row["dddvet"]
+        ddd = row.get("dddvet")
         if not ddd or ddd <= 0:
             raise ValueError("dddvet must be > 0 when mg is given")
         return row["mg"] / (ddd * weights[row["category"]])
@@ -28,6 +57,7 @@ def herd_amu(categories, rows, spec=None):
     td = {c: 0.0 for c in categories}
     group = b_days = 0.0
     for r in rows:
+        r = resolve(r, s)
         if r["category"] not in categories:
             raise KeyError("unknown category " + str(r["category"]))
         t = treatment_days(r, weights)

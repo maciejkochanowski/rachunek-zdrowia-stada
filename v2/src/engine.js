@@ -187,10 +187,30 @@ var Engine = (function () {
     }
     return Math.max(0, num(row.animals)) * Math.max(0, num(row.days));
   }
+  function dddvet(S, substance, route) {
+    var d = S.amu.dddvet, name = d.aliases[substance] || substance, found = null, oral = null;
+    d.rows.forEach(function (r) { if (r[0] === name && r[1] === route) found = r; if (r[0] === name && r[1] === 'Oral except premix') oral = r; });
+    if (found) return found[2];
+    if (route === 'Premix' && oral) return oral[2];
+    throw new Error('no EMA DDDvet for ' + substance + ' (' + route + ')');
+  }
+  function amegCategory(S, substance) {
+    var subs = S.amu.ameg.substances;
+    return subs[substance] || subs[substance.split('_')[0]] || '';
+  }
+  function resolve(S, row) {
+    var r = Object.assign({}, row);
+    if (r.substance) {
+      if (r.mg !== undefined && r.mg !== null && r.mg !== '' && !r.dddvet) r.dddvet = dddvet(S, r.substance, r.route || 'Oral except premix');
+      if (!r.ameg) r.ameg = amegCategory(S, r.substance);
+    }
+    return r;
+  }
   function herdAmu(S, categories, rows) {
     var per = val(S.amu.ti_per), weights = val(S.amu.weights_kg), td = {}, group = 0, bd = 0, total = 0, c;
     for (c in categories) td[c] = 0;
-    rows.forEach(function (r) {
+    rows.forEach(function (r0) {
+      var r = resolve(S, r0);
       if (!(r.category in categories)) throw new Error('unknown category ' + r.category);
       var t = treatmentDays(r, weights);
       td[r.category] += t;
@@ -226,6 +246,6 @@ var Engine = (function () {
   return { val: val, componentBox: componentBox, rungBoxes: rungBoxes, corners: corners, bounds: bounds, decide: decide,
            ladder: ladder, mulberry32: mulberry32, percentile: percentile, draws: draws, simulate: simulate,
            supportAt: supportAt, r4Breakdown: r4Breakdown,
-           treatmentDays: treatmentDays, herdAmu: herdAmu, reductionInterval: reductionInterval, costPerAvoidedDay: costPerAvoidedDay };
+           treatmentDays: treatmentDays, herdAmu: herdAmu, dddvet: dddvet, amegCategory: amegCategory, reductionInterval: reductionInterval, costPerAvoidedDay: costPerAvoidedDay };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

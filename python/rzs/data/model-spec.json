@@ -1,5 +1,5 @@
 {
-  "spec_version": "2.1.0",
+  "spec_version": "2.2.0",
   "title": "Rachunek zdrowia stada: model specification",
   "date": "2026-12-04",
   "currency": "PLN",
@@ -490,10 +490,600 @@
         "3rd and 4th generation cephalosporins",
         "polymyxins"
       ],
-      "status": "verified from the EMA press release on the categorisation (EMA/688114/2020); the full categorisation document EMA/CVMP/CHMP/682198/2017 was not obtained, so other categories are entered by the user"
+      "status": "verified (EMA/CVMP/CHMP/682198/2017-Rev1, Table 1)",
+      "source": "EMA_AMEG_T1"
     },
     "dddvet": {
-      "status": "not included: EMA/224954/2016 tables not obtained; DDDvet is entered by the user per product"
+      "source": "EMA_DDD_PIGS",
+      "document": "EMA/224954/2016, 28 April 2016, pig table (pages 4 to 12)",
+      "unit": "mg/kg",
+      "status": "technical unit for reporting; not a recommended or prescribed dose (EMA)",
+      "rows": [
+        [
+          "Amoxicillin",
+          "Oral except premix",
+          17.0
+        ],
+        [
+          "Amoxicillin",
+          "Premix",
+          17.0
+        ],
+        [
+          "Amoxicillin",
+          "Parenteral",
+          8.9
+        ],
+        [
+          "Ampicillin",
+          "Oral except premix",
+          30.0
+        ],
+        [
+          "Ampicillin",
+          "Parenteral",
+          12.0
+        ],
+        [
+          "Apramycin",
+          "Oral except premix",
+          9.0
+        ],
+        [
+          "Apramycin",
+          "Premix",
+          9.0
+        ],
+        [
+          "Benzathine benzylpenicillin_combi",
+          "Parenteral",
+          5.4
+        ],
+        [
+          "Benzylpenicillin",
+          "Oral except premix",
+          48.0
+        ],
+        [
+          "Benzylpenicillin",
+          "Parenteral",
+          12.0
+        ],
+        [
+          "Cefalexin",
+          "Oral except premix",
+          30.0
+        ],
+        [
+          "Cefquinome",
+          "Parenteral",
+          1.9
+        ],
+        [
+          "Ceftiofur",
+          "Parenteral",
+          3.0
+        ],
+        [
+          "Ceftiofur_LA",
+          "Parenteral",
+          0.8
+        ],
+        [
+          "Chlortetracycline",
+          "Oral except premix",
+          31.0
+        ],
+        [
+          "Chlortetracycline",
+          "Premix",
+          31.0
+        ],
+        [
+          "Colistin",
+          "Oral except premix",
+          5.0
+        ],
+        [
+          "Colistin",
+          "Premix",
+          5.0
+        ],
+        [
+          "Colistin",
+          "Parenteral",
+          2.7
+        ],
+        [
+          "Danofloxacin",
+          "Parenteral",
+          1.2
+        ],
+        [
+          "Dihydrostreptomycin",
+          "Oral except premix",
+          41.0
+        ],
+        [
+          "Dihydrostreptomycin",
+          "Parenteral",
+          20.0
+        ],
+        [
+          "Doxycycline",
+          "Oral except premix",
+          11.0
+        ],
+        [
+          "Doxycycline",
+          "Premix",
+          11.0
+        ],
+        [
+          "Doxycycline",
+          "Parenteral",
+          5.0
+        ],
+        [
+          "Enrofloxacin",
+          "Oral except premix",
+          2.5
+        ],
+        [
+          "Enrofloxacin",
+          "Parenteral",
+          3.4
+        ],
+        [
+          "Erythromycin_combi",
+          "Oral except premix",
+          22.0
+        ],
+        [
+          "Erythromycin",
+          "Parenteral",
+          21.0
+        ],
+        [
+          "Florfenicol",
+          "Oral except premix",
+          10.0
+        ],
+        [
+          "Florfenicol",
+          "Premix",
+          10.0
+        ],
+        [
+          "Florfenicol",
+          "Parenteral",
+          9.5
+        ],
+        [
+          "Flumequine",
+          "Oral except premix",
+          16.0
+        ],
+        [
+          "Flumequine",
+          "Parenteral",
+          23.0
+        ],
+        [
+          "Gamithromycin_LA",
+          "Parenteral",
+          null
+        ],
+        [
+          "Gentamicin",
+          "Oral except premix",
+          1.4
+        ],
+        [
+          "Gentamicin",
+          "Parenteral",
+          6.1
+        ],
+        [
+          "Kanamycin",
+          "Parenteral",
+          28.0
+        ],
+        [
+          "Lincomycin",
+          "Oral except premix",
+          7.6
+        ],
+        [
+          "Lincomycin_spec",
+          "Oral except premix",
+          2.2
+        ],
+        [
+          "Lincomycin",
+          "Premix",
+          7.6
+        ],
+        [
+          "Lincomycin_spec",
+          "Premix",
+          2.2
+        ],
+        [
+          "Lincomycin",
+          "Parenteral",
+          10.0
+        ],
+        [
+          "Lincomycin_spec",
+          "Parenteral",
+          7.8
+        ],
+        [
+          "Marbofloxacin",
+          "Parenteral",
+          2.0
+        ],
+        [
+          "Neomycin",
+          "Oral except premix",
+          25.0
+        ],
+        [
+          "Neomycin",
+          "Premix",
+          25.0
+        ],
+        [
+          "Neomycin_combi",
+          "Parenteral",
+          6.7
+        ],
+        [
+          "Oxolinic acid",
+          "Oral except premix",
+          26.0
+        ],
+        [
+          "Oxolinic acid",
+          "Premix",
+          26.0
+        ],
+        [
+          "Oxytetracycline",
+          "Oral except premix",
+          26.0
+        ],
+        [
+          "Oxytetracycline",
+          "Premix",
+          26.0
+        ],
+        [
+          "Oxytetracycline",
+          "Parenteral",
+          7.5
+        ],
+        [
+          "Paromomycin",
+          "Oral except premix",
+          26.0
+        ],
+        [
+          "Paromomycin",
+          "Premix",
+          26.0
+        ],
+        [
+          "Paromomycin",
+          "Parenteral",
+          14.0
+        ],
+        [
+          "Penethamate hydriodide",
+          "Parenteral",
+          28.0
+        ],
+        [
+          "Phenoxymethylpenicillin",
+          "Premix",
+          10.0
+        ],
+        [
+          "Procaine benzylpenicillin",
+          "Parenteral",
+          13.0
+        ],
+        [
+          "Spectinomycin",
+          "Oral except premix",
+          33.0
+        ],
+        [
+          "Spectinomycin_linc",
+          "Oral except premix",
+          3.4
+        ],
+        [
+          "Spectinomycin_linc",
+          "Premix",
+          3.4
+        ],
+        [
+          "Spectinomycin",
+          "Parenteral",
+          40.0
+        ],
+        [
+          "Spectinomycin_linc",
+          "Parenteral",
+          17.0
+        ],
+        [
+          "Spiramycin",
+          "Oral except premix",
+          25.0
+        ],
+        [
+          "Spiramycin",
+          "Premix",
+          25.0
+        ],
+        [
+          "Spiramycin",
+          "Parenteral",
+          24.0
+        ],
+        [
+          "Sulfachlorpyridazine_TMP",
+          "Oral except premix",
+          20.0
+        ],
+        [
+          "Sulfadiazine_TMP",
+          "Oral except premix",
+          23.0
+        ],
+        [
+          "Sulfadiazine_TMP",
+          "Premix",
+          23.0
+        ],
+        [
+          "Sulfadiazine_TMP",
+          "Parenteral",
+          14.0
+        ],
+        [
+          "Sulfadimethoxine",
+          "Oral except premix",
+          48.0
+        ],
+        [
+          "Sulfadimethoxine_TMP",
+          "Oral except premix",
+          24.0
+        ],
+        [
+          "Sulfadimethoxine",
+          "Premix",
+          48.0
+        ],
+        [
+          "Sulfadimethoxine_TMP",
+          "Premix",
+          24.0
+        ],
+        [
+          "Sulfadimethoxine",
+          "Parenteral",
+          30.0
+        ],
+        [
+          "Sulfadimethoxine_TMP",
+          "Parenteral",
+          19.0
+        ],
+        [
+          "Sulfadimidine",
+          "Oral except premix",
+          92.0
+        ],
+        [
+          "Sulfadimidine_TMP",
+          "Oral except premix",
+          23.0
+        ],
+        [
+          "Sulfadimidine",
+          "Premix",
+          92.0
+        ],
+        [
+          "Sulfadimidine",
+          "Parenteral",
+          101.0
+        ],
+        [
+          "Sulfadimidine_TMP",
+          "Parenteral",
+          16.0
+        ],
+        [
+          "Sulfadoxine_TMP",
+          "Oral except premix",
+          25.0
+        ],
+        [
+          "Sulfadoxine_TMP",
+          "Parenteral",
+          14.0
+        ],
+        [
+          "Sulfaguanidine",
+          "Oral except premix",
+          54.0
+        ],
+        [
+          "Sulfamerazine_combi",
+          "Oral except premix",
+          13.0
+        ],
+        [
+          "Sulfamerazine_combi",
+          "Premix",
+          13.0
+        ],
+        [
+          "Sulfamethoxazole_TMP",
+          "Oral except premix",
+          20.0
+        ],
+        [
+          "Sulfamethoxazole_TMP",
+          "Premix",
+          20.0
+        ],
+        [
+          "Sulfamethoxazole_TMP",
+          "Parenteral",
+          20.0
+        ],
+        [
+          "Sulfamethoxypyridazine_combi",
+          "Oral except premix",
+          20.0
+        ],
+        [
+          "Sulfamethoxypyridazine_TMP",
+          "Oral except premix",
+          23.0
+        ],
+        [
+          "Sulfamethoxypyridazine",
+          "Parenteral",
+          51.0
+        ],
+        [
+          "Sulfamonomethoxine_combi",
+          "Premix",
+          9.4
+        ],
+        [
+          "Tetracycline",
+          "Oral except premix",
+          49.0
+        ],
+        [
+          "Tetracycline",
+          "Premix",
+          49.0
+        ],
+        [
+          "Thiamphenicol",
+          "Oral except premix",
+          35.0
+        ],
+        [
+          "Thiamphenicol",
+          "Parenteral",
+          75.0
+        ],
+        [
+          "Tiamulin",
+          "Oral except premix",
+          9.7
+        ],
+        [
+          "Tiamulin",
+          "Premix",
+          9.7
+        ],
+        [
+          "Tiamulin",
+          "Parenteral",
+          12.0
+        ],
+        [
+          "Tildipirosin_LA",
+          "Parenteral",
+          null
+        ],
+        [
+          "Tilmicosin",
+          "Oral except premix",
+          15.0
+        ],
+        [
+          "Tilmicosin",
+          "Premix",
+          15.0
+        ],
+        [
+          "Trimethoprim_sulfa",
+          "Oral except premix",
+          4.7
+        ],
+        [
+          "Trimethoprim_sulfa",
+          "Premix",
+          4.7
+        ],
+        [
+          "Trimethoprim_sulfa",
+          "Parenteral",
+          3.0
+        ],
+        [
+          "Tulathromycin_LA",
+          "Parenteral",
+          null
+        ],
+        [
+          "Tylosin",
+          "Oral except premix",
+          12.0
+        ],
+        [
+          "Tylosin",
+          "Premix",
+          12.0
+        ],
+        [
+          "Tylosin",
+          "Parenteral",
+          13.0
+        ],
+        [
+          "Tylvalosin",
+          "Oral except premix",
+          3.6
+        ],
+        [
+          "Tylvalosin",
+          "Premix",
+          3.6
+        ],
+        [
+          "Valnemulin",
+          "Oral except premix",
+          5.3
+        ],
+        [
+          "Valnemulin",
+          "Premix",
+          5.3
+        ]
+      ],
+      "routes": [
+        "Oral except premix",
+        "Premix",
+        "Parenteral"
+      ],
+      "premix_fallback": "for premixes of a substance without a Premix value, the Oral except premix value applies (EMA rule)",
+      "aliases": {
+        "Amoxicillin + clavulanic acid": "Amoxicillin"
+      }
     },
     "references": [
       {
@@ -534,7 +1124,66 @@
         "q25": 59.7,
         "q75": 303.6
       }
-    ]
+    ],
+    "ameg": {
+      "source": "EMA_AMEG_T1",
+      "document": "EMA/CVMP/CHMP/682198/2017-Rev1, 9 September 2025, Table 1 and Annex 2 Table A2",
+      "substances": {
+        "Amoxicillin": "D",
+        "Amoxicillin + clavulanic acid": "C",
+        "Ampicillin": "D",
+        "Apramycin": "C",
+        "Benzathine benzylpenicillin": "D",
+        "Benzylpenicillin": "D",
+        "Cefalexin": "C",
+        "Cefquinome": "B",
+        "Ceftiofur": "B",
+        "Chlortetracycline": "D",
+        "Colistin": "B",
+        "Danofloxacin": "B",
+        "Dihydrostreptomycin": "C",
+        "Doxycycline": "D",
+        "Enrofloxacin": "B",
+        "Erythromycin": "C",
+        "Florfenicol": "C",
+        "Flumequine": "B",
+        "Gamithromycin": "C",
+        "Gentamicin": "C",
+        "Kanamycin": "C",
+        "Lincomycin": "C",
+        "Marbofloxacin": "B",
+        "Neomycin": "C",
+        "Oxolinic acid": "B",
+        "Oxytetracycline": "D",
+        "Paromomycin": "C",
+        "Penethamate hydriodide": "D",
+        "Phenoxymethylpenicillin": "D",
+        "Procaine benzylpenicillin": "D",
+        "Spectinomycin": "D",
+        "Spiramycin": "C",
+        "Sulfachlorpyridazine": "D",
+        "Sulfadiazine": "D",
+        "Sulfadimethoxine": "D",
+        "Sulfadimidine": "D",
+        "Sulfadoxine": "D",
+        "Sulfaguanidine": "D",
+        "Sulfamerazine": "D",
+        "Sulfamethoxazole": "D",
+        "Sulfamethoxypyridazine": "D",
+        "Sulfamonomethoxine": "D",
+        "Tetracycline": "D",
+        "Thiamphenicol": "C",
+        "Tiamulin": "C",
+        "Tildipirosin": "C",
+        "Tilmicosin": "C",
+        "Trimethoprim": "D",
+        "Tulathromycin": "C",
+        "Tylosin": "C",
+        "Tylvalosin": "C",
+        "Valnemulin": "C"
+      },
+      "note": "category by substance; amoxicillin with clavulanic acid is category C, amoxicillin alone D"
+    }
   },
   "programme": {
     "description": "relative reduction of AMU reported by herd programmes (programme summaries, not single herds)",

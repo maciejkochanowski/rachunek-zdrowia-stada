@@ -192,3 +192,33 @@ def test_numbers_in_spec_evidence_match_extraction_sheet():
         else:
             assert ref["median"] == float(r["value"]) and ref["p10"] == float(r["lo"]) and ref["p90"] == float(r["hi"])
     assert math.isclose(s["core"]["lung_adg_loss_g_per_pct"]["value"] * 10, float(rows["TH02_LUNG"]["value"]))
+
+
+def test_ema_dddvet_lookup_and_ameg():
+    assert amu.dddvet("Colistin", "Oral except premix") == 5.0
+    assert amu.dddvet("Tiamulin", "Premix") == 9.7
+    assert amu.dddvet("Ampicillin", "Premix") == 30.0          # no premix value: oral except premix applies
+    assert amu.dddvet("Amoxicillin + clavulanic acid", "Parenteral") == 8.9
+    assert amu.dddvet("Lincomycin_spec", "Premix") == 2.2
+    assert amu.dddvet("Gamithromycin_LA", "Parenteral") is None  # not assigned by EMA
+    with pytest.raises(KeyError):
+        amu.dddvet("Cefquinome", "Premix")
+    assert [amu.ameg_category(x) for x in ("Colistin", "Enrofloxacin", "Ceftiofur_LA", "Tylosin", "Amoxicillin",
+                                          "Amoxicillin + clavulanic acid", "Spectinomycin_linc", "Paromomycin")] == \
+        ["B", "B", "B", "C", "D", "C", "D", "C"]
+    cats = {"weaned": {"animal_days": 1000 * 50, "stage_days": 50}}
+    r = amu.herd_amu(cats, [dict(category="weaned", mode="group", substance="Colistin", route="Oral except premix", mg=35000)])
+    assert r["ti"]["weaned"] == pytest.approx(100 * (35000 / (5.0 * 7)) / 50000)
+    assert r["ameg_b_share"] == 1.0
+
+
+def test_dddvet_table_matches_extraction_and_has_all_rows():
+    import csv
+    rows = list(csv.DictReader(open(ROOT / "evidence" / "ema_dddvet_pigs.csv", encoding="utf-8")))
+    spec_rows = spec.load()["amu"]["dddvet"]["rows"]
+    assert len(rows) == len(spec_rows) == 115
+    for r, q in zip(rows, spec_rows):
+        assert q[0] == r["substance"] and q[1] == r["route"]
+        assert q[2] == (None if r["dddvet_mg_per_kg"] == "" else float(r["dddvet_mg_per_kg"]))
+    subs = {r["substance"].split("_")[0] for r in rows}
+    assert subs <= set(spec.load()["amu"]["ameg"]["substances"])
