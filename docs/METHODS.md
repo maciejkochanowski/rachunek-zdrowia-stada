@@ -1,6 +1,6 @@
 # Methods
 
-Model specification version 2.2.0 (`spec/model-spec.json`). Both implementations read the same specification:
+Development specification 2.3.0.dev0 (`spec/model-spec.json`). Both implementations read the same specification:
 the JavaScript app (`src/model.js` for the v1.1 partial budget, `v2/src/engine.js` for the new layers) and the
 Python reference (`python/rzs`). Every number in the specification has a provenance key into
 `evidence/extraction.csv` or a status (assumption, convention, definition).
@@ -33,8 +33,7 @@ NRC (2012) itself was not opened. The lung-lesion coefficient (37 g/day per 10 %
 
 The effect of a herd programme on three outcomes is described by a box
 `theta = (dAdg, dMort, dFcr)`: increase in ADG (g/day), reduction in finisher mortality (percentage points),
-reduction in FCR (kg/kg). Each rung is the hull of the previous rung and the components it adds, so the rungs are
-nested by construction.
+reduction in FCR (kg/kg). R0 is the user's independent scenario. The evidence ranges R1 to R4 are nested by construction.
 
 | Rung | Adds | dAdg | dMort | dFcr | Identifying assumption |
 |---|---|---|---|---|---|
@@ -90,10 +89,19 @@ a warning.
 
 Two actions: adopt (payoff NB) or not (payoff 0). Maximum regret of adopting is `max(0, -L)`, of not adopting
 `max(0, U)`. Minimax regret adopts if `L + U > 0`; `L >= 0` is reported as dominance, `U <= 0` as dominated,
-`L + U = 0` as indifferent. Cost thresholds, for an additional annual fixed cost `c`: adoption stays dominant while
-`c <= G_L` and minimax-regret optimal while `c <= (G_L + G_U)/2`, where `G_L, G_U` are L and U before the annual
-share of the one-off cost. Minimax regret is a normative rule for choosing under partial identification
-(Manski); it is not a forecast of the herd's result.
+`L + U = 0` as indifferent. The decision compares the two actions under the specified assumptions (Manski).
+
+Let `F = oneOff / years`. The two cost questions differ by exactly F.
+
+| Annual fixed cost | No loss over the whole range | Equal maximum regrets |
+|---|---:|---:|
+| Total limit, replacing F | `G_L = L + F` | `(G_L + G_U) / 2` |
+| Additional spending after paying F | `L` | `(L + U) / 2` |
+
+An extra fixed outlay x shifts both net bounds by −x. At the first threshold the worst result is zero.
+At the second the two actions tie. Negative headroom measures the shortfall. The app displays headroom
+rounded to whole PLN and computes decisions before rounding. For compatibility the engine's
+`dominant_up_to` and `minimax_regret_up_to` still give total limits. Use `thresholds(L, U)` for headroom.
 
 ## 5. Price risk
 
@@ -146,19 +154,45 @@ EMA/CVMP/CHMP/682198/2017-Rev1 (9 September 2025): the class of each substance f
 `evidence/build_ema_tables.py`). Amoxicillin alone is category D, with clavulanic acid C; spectinomycin is D,
 the other aminoglycosides including paromomycin C. A category entered by the user takes precedence. Reference values
 (EFFORT medians and percentiles; MINAPIG TI200d medians and quartiles) are shown with their definitions; they use
-different doses, periods and treatment scope and are only indicative.
+different doses, periods and treatment scope and are only indicative. Each source denominator is stored
+in `per`. The display multiplies all location and spread measures by `100 / per`.
+
+The app summarises recorded animal-days and standardised DDDvet equivalents separately. A defined dose
+can differ from what an animal actually received (EMA/224954/2016, p. 2). Enter each treatment once.
+For mixed records, call the low-level `herd_amu` or `herdAmu` once per method to reproduce the app.
+An incomplete treatment row blocks the summary and automatic transfer until it is corrected or removed.
+
+Within one method let T denote total use, B known category B use and M use with no valid AMEG category.
+The share of B lies in `[B/T, (B+M)/T]`. The endpoints classify none or all of M as B. These are bounds
+from missing labels, without any sampling model. A point is available when M = 0 and T > 0. With no use,
+the share and its bounds are undefined.
 
 ## 7. Cost per avoided treatment day (programme level)
 
 Avoided treatment days per year = herd treatment days per year times `r`, with `r` in `[r_lo, r_hi]`. The default
 is the hull of the relative reductions reported by the herd programmes (Flemish 52 %, MINAPIG 47 %, Belgian RWA
 61, 38 and 23 % by group, Dutch high users 13 and 17 %): 13 % to 61 %. The Dutch veterinarian-targeted programme
-(25 and 49 %) is a sensitivity case and does not change the hull. The gross cost per avoided day is
-`C / avoided days`; the net cost is `-NB / avoided days` with NB in `[L, U]` of the chosen rung. Both are
-reported as bounds (ratio of intervals with a positive denominator). These are programme summaries; in MINAPIG
-17 of 67 herds increased their use, so for a single herd the reduction can be negative and the ratio is then
-unbounded. Measure-level marginal abatement curves are not computed because the studies do not identify the
-effects of single measures.
+(25 and 49 %) is a sensitivity case and does not change the hull. This positive range is conditional.
+In MINAPIG 17 of 67 herds increased use. The stage-specific medians below come from the paired before/after
+analysis in [Raasch et al. (2020), Table 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC7050127/#Tab3).
+They illustrate heterogeneity and do not change the defaults or estimate a causal effect.
+
+| Stage | Median TI before and after per 100 animal-days, harmonised DDDA | Wilcoxon signed-rank test, 67 herds |
+|---|---|---|
+| Finishing | 0.80 → 0.77 | p = 0.89 |
+| Nursery | 56.80 → 26.12 | p < 0.001 |
+
+Automatic transfer sums `365 × use / observation days` over recorded groups, assuming each period is
+representative of the year. It keeps full precision and updates until the user edits the total. For mg
+records the denominator is a DDDvet equivalent. The cost refers to the prevention programme. Check that
+the recorded groups match the economic scope and that the assumed reduction applies to this unit.
+
+For the selected rung evaluate `C = n_B × costPerPig + F` at both ADG endpoints. Only ADG affects throughput,
+monotonically for positive growth. With no refill these costs coincide. Divide the resulting cost interval
+and the net cost interval `[−U, −L]` separately by the avoided-use interval, taking the extrema of all four
+endpoint ratios. This allows all combinations of production effects and reductions in use. A negative net
+cost is a saving. Reductions must be ordered and cannot exceed 100 %. If the lower avoided use is zero
+or negative the app withholds both ratios. No single-measure effects are inferred.
 
 ## 8. What the tool does not claim
 

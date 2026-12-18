@@ -88,15 +88,17 @@ var Engine = (function () {
     else d = 'indifferent';
     return { decision: d, max_regret_adopt: Math.max(0, -L), max_regret_reject: Math.max(0, U) };
   }
+  /* Use G_L, G_U for the total annual fixed cost or L, U for additional spending. */
+  function thresholds(lo, hi) {
+    return { dominant_up_to: lo, minimax_regret_up_to: (lo + hi) / 2 };
+  }
   function ladder(S, b, a, change, userTheta) {
     var rows = [];
     if (userTheta) rows.push({ id: 'R0', box: { dAdg: [userTheta.dAdg, userTheta.dAdg], dMort: [userTheta.dMort, userTheta.dMort], dFcr: [userTheta.dFcr, userTheta.dFcr] } });
     rows = rows.concat(rungBoxes(S));
     return rows.map(function (r) {
       var bd = bounds(b, a, change, r.box), dc = decide(bd.L, bd.U);
-      return { id: r.id, box: r.box, L: bd.L, U: bd.U, G_L: bd.G_L, G_U: bd.G_U, clamp: bd.clamp, decision: dc.decision,
-               max_regret_adopt: dc.max_regret_adopt, max_regret_reject: dc.max_regret_reject,
-               dominant_up_to: bd.G_L, minimax_regret_up_to: (bd.G_L + bd.G_U) / 2 };
+      return Object.assign({ id: r.id, box: r.box }, bd, dc, thresholds(bd.G_L, bd.G_U));
     });
   }
 
@@ -207,7 +209,7 @@ var Engine = (function () {
     return r;
   }
   function herdAmu(S, categories, rows) {
-    var per = val(S.amu.ti_per), weights = val(S.amu.weights_kg), td = {}, group = 0, bd = 0, total = 0, c;
+    var per = val(S.amu.ti_per), weights = val(S.amu.weights_kg), td = {}, group = 0, bd = 0, unknown = 0, total = 0, c;
     for (c in categories) td[c] = 0;
     rows.forEach(function (r0) {
       var r = resolve(S, r0);
@@ -216,6 +218,7 @@ var Engine = (function () {
       td[r.category] += t;
       if (r.mode === 'group') group += t;
       if (r.ameg === 'B') bd += t;
+      else if (['A', 'C', 'D'].indexOf(r.ameg) < 0) unknown += t;
     });
     var ti = {}, sw = 0, sd = 0;
     for (c in categories) {
@@ -224,7 +227,9 @@ var Engine = (function () {
       if (categories[c].stage_days) { sw += ti[c] * categories[c].stage_days; sd += categories[c].stage_days; }
     }
     return { treatment_days: td, ti: ti, total_treatment_days: total,
-             group_share: total > 0 ? group / total : NaN, ameg_b_share: total > 0 ? bd / total : NaN,
+             group_share: total > 0 ? group / total : NaN,
+             ameg_b_share: total > 0 && !unknown ? bd / total : NaN,
+             ameg_b_bounds: total > 0 ? [bd / total, Math.min(1, (bd + unknown) / total)] : null,
              lifetime_ti: sd > 0 ? sw / sd : NaN };
   }
 
@@ -234,17 +239,27 @@ var Engine = (function () {
     S.programme.datasets.forEach(function (d) { if (includeSensitivity || !d.sensitivity_only) v = v.concat(d.reduction_pct); });
     return [Math.min.apply(null, v) / 100, Math.max.apply(null, v) / 100];
   }
+  /* Only ADG affects throughput. Use the selected row even if it is a point. */
+  function annualCostBounds(b, a, change, box) {
+    var costs = box.dAdg.map(function (dAdg) {
+      return Model.run(b, a, Object.assign({}, change, { dAdg: dAdg })).B.cost;
+    });
+    return sortNum(costs);
+  }
   function ratioBounds(x1, x2, y1, y2) { var c = [x1 / y1, x1 / y2, x2 / y1, x2 / y2]; return [Math.min.apply(null, c), Math.max.apply(null, c)]; }
   function costPerAvoidedDay(td, rLo, rHi, L, U, annualCost) {
+    if (!Number.isFinite(rLo) || !(rLo <= rHi && rHi <= 1)) throw new RangeError('expected rLo <= rHi <= 1');
     var y1 = td * rLo, y2 = td * rHi, out = { avoided_days: [y1, y2] };
     if (!(y1 > 0)) { out.gross = null; out.net = null; return out; }
-    out.gross = ratioBounds(annualCost, annualCost, y1, y2);
+    var cost = Array.isArray(annualCost) ? annualCost : [annualCost, annualCost];
+    out.gross = ratioBounds(cost[0], cost[1], y1, y2);
     out.net = ratioBounds(-U, -L, y1, y2);
     return out;
   }
 
   return { val: val, componentBox: componentBox, rungBoxes: rungBoxes, corners: corners, bounds: bounds, decide: decide,
-           ladder: ladder, mulberry32: mulberry32, percentile: percentile, draws: draws, simulate: simulate,
+           ladder: ladder, thresholds: thresholds, annualCostBounds: annualCostBounds,
+           mulberry32: mulberry32, percentile: percentile, draws: draws, simulate: simulate,
            supportAt: supportAt, r4Breakdown: r4Breakdown,
            treatmentDays: treatmentDays, herdAmu: herdAmu, dddvet: dddvet, amegCategory: amegCategory, reductionInterval: reductionInterval, costPerAvoidedDay: costPerAvoidedDay };
 })();

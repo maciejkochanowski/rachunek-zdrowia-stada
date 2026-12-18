@@ -130,8 +130,9 @@ predictive distributions. Production and economic outcomes: NOT ESTIMABLE, as de
 - K2 not assessed: Scopus and CAB Abstracts were not searched.
 - K3 not triggered: D1a-1 and D1b are INCONCLUSIVE, not FAIL.
 - K4 not triggered for the example herd (1000 finishers per year, cost 3 PLN per pig plus 10 000 PLN over 5 years):
-  R1 and R2 give dominance up to an extra 5515 and 4557 PLN per year; R3 contains zero but minimax regret adopts up to an
-  extra 5562 PLN per year; R4 rejects with the plausibility ranges as support, but adopts with the quartile hull and
+  R1 and R2 give total annual fixed-cost limits of 5515 and 4557 PLN for dominance. R3 contains zero and its
+  minimax-regret threshold is 5562 PLN in total. After the 2000 PLN annual investment charge, the corresponding
+  amounts still available are 3515, 2557 and 3562 PLN (rounded). R4 rejects with the plausibility ranges as support, but adopts with the quartile hull and
   changes its decision once the support is widened by 0.22 interquartile ranges (specification 2.1.0, METHODS 5a),
   so R4 carries no decision of its own. The rule is therefore not trivial, but the width of R3 is driven mostly by
   the reporting precision of MINAPIG FCR (±0.1 kg/kg is worth about 20 500 PLN per year in this herd, against 8 100
@@ -148,6 +149,25 @@ predictive distributions. Production and economic outcomes: NOT ESTIMABLE, as de
 - R4 sensitivity: the first decision change is checked to be a real change (the decision one grid step earlier
   equals the decision at the quartile hull), and R4 recomputed with the plausibility ranges as support equals the
   default R4.
+
+## Additional checks for 2.3.0.dev0
+
+The original validation outcomes above are retained. The following checks concern implementation and
+interpretation. External validation on Polish herds remains outstanding.
+
+- Both implementations agree on 15 669 numeric values, with maximum absolute difference 2.3e-13.
+  At R3, adding the remaining budget to the existing annual charge brings `L + U` to zero within 1e-6 PLN.
+- With 1000 placements, no empty days and refill, moving from 800 to 720–960 g/day gives 900–1200 placements.
+  At 3 PLN/pig and 2000 PLN/year fixed, costs are 4700–5600 PLN. For 200–500 days avoided, the gross interval
+  is 9.40–28.00 PLN/day. Without refill the annual cost stays at 5000 PLN.
+- For 20 category B, 50 category D and 30 unclassified animal-days the B share spans 20–50 %. Classifying
+  the last 30 as D gives 20 %. No use gives no share.
+- The source check matched the two stage medians and p-values to MINAPIG Table 3. It also reproduced the
+  115 EMA pig rows and found all 52 AMEG substances. The re-downloaded EFFORT PDF had a different SHA-256
+  from the archived one. The DOI and all four extracted passages matched. The original hash is retained.
+- Browser checks in Polish and English covered the example herd, both stages, automatic transfer and
+  incomplete or mixed records. In the example, enable refill and transfer the 3410 recorded days. For R4
+  with 13–61 % reduction the gross cost spans 2.12–12.55 PLN/day. A lower limit of 0 % suppresses both ratios.
 
 ## How to rerun
 

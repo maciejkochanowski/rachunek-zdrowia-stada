@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased (2.3.0.dev0)
+
+- The decision table shows remaining spending after the annual investment charge. The gross cost per
+  avoided treatment day uses the selected row's throughput range with refill.
+- Added stage-specific MINAPIG results alongside the reduction assumptions. Reference values and labels
+  use the same denominator of 100 animal-days.
+- Incomplete treatments are flagged. The app separates recorded days from DDDvet equivalents and reports
+  bounds for category B when classification is incomplete. Automatic transfer follows edits until overridden.
+- No change to the v1.1.1 app, production model or default effect ranges.
+
 ## 2.2.0 (5 December 2026)
 
 - EMA pig DDDvet table (EMA/224954/2016, 115 rows) and AMEG categories (EMA/CVMP/CHMP/682198/2017-Rev1,
