@@ -152,10 +152,17 @@ def build():
                 dict(category="sows", mode="individual", substance="Oxytetracycline", animals=5, days=4)]
     v["herd_amu"] = [{"categories": cats, "rows": rows, "out": amu.herd_amu(cats, rows, s)},
                      {"categories": cats, "rows": rows_ema, "out": amu.herd_amu(cats, rows_ema, s)}]
+    partial = [rows[1], dict(category="weaned", mode="group", animals=50, days=4)]
+    v["herd_amu"].append({"categories": cats, "rows": partial, "out": amu.herd_amu(cats, partial, s)})
 
     r_lo, r_hi = programme.reduction_interval(s)
     v["programme"] = [{"in": [td, r_lo, r_hi, L, U, c], "out": programme.cost_per_avoided_day(td, r_lo, r_hi, L, U, c)}
                       for td, L, U, c in [(25000, -11834.0, 18958.0, 5000.0), (8000, 100.0, 900.0, 300.0), (0, -1.0, 1.0, 10.0)]]
+    refill = lads[1]
+    r4 = refill["out"][-1]
+    cost = programme.annual_cost_bounds(refill["b"], refill["a"], refill["ch"], r4["box"])
+    args = [3410, r_lo, r_hi, r4["L"], r4["U"], cost]
+    v["programme"].append({"in": args, "out": programme.cost_per_avoided_day(*args)})
     v["reduction_interval"] = [r_lo, r_hi]
     return _clean(v)
 

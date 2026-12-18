@@ -126,7 +126,7 @@ def decide(L, U):
 
 
 def thresholds(G_L, G_U):
-    """Largest extra annual fixed cost for dominance and for minimax-regret adoption."""
+    """Total annual fixed-cost limits with G_L, G_U. Pass net L, U for the remaining budget."""
     return {"dominant_up_to": G_L, "minimax_regret_up_to": (G_L + G_U) / 2}
 
 

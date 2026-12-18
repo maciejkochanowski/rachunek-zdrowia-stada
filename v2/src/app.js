@@ -30,7 +30,11 @@
 
   function T(k) { var d = I18N[state.lang]; return k in d ? d[k] : k; }
   function F(k, map) { var s = T(k); for (var m in map) s = s.split('{' + m + '}').join(map[m]); return s; }
-  function P(s) { if (s === undefined || s === null || String(s).trim() === '') return NaN; return parseFloat(String(s).replace(/\s/g, '').replace(',', '.')); }
+  function P(s) {
+    if (s === undefined || s === null || String(s).trim() === '') return NaN;
+    var x = Number(String(s).replace(/\s/g, '').replace(',', '.'));
+    return isFinite(x) ? x : NaN;
+  }
   function Z(s) { var x = P(s); return isFinite(x) ? x : 0; }
   function nf(x, d) {
     if (!isFinite(x)) return '–';
@@ -78,8 +82,14 @@
     return { b: b, a: bad.length ? null : { k: k, fm: Model.maintenanceFeed(b.wi, b.wo, mj) }, bad: bad, empty: empty };
   }
   function changeObj() {
-    var c = state.change[state.stage], y = P(c.years);
-    return { costs: { dVet: Z(c.dVet), costPerPig: Z(c.costPerPig), oneOff: Z(c.oneOff), years: y > 0 ? y : 1 },
+    var c = state.change[state.stage], y = P(c.years), bad = [];
+    FIELDS_EFFECT.concat(FIELDS_COST).forEach(function (f) {
+      var v = c[f[0]];
+      if (f[0] === 'years') {
+        if (Z(c.oneOff) !== 0 && !(y > 0)) bad.push(T('f_years'));
+      } else if (v != null && String(v).trim() && !isFinite(P(v))) bad.push(T(f[1]));
+    });
+    return { bad: bad, costs: { dVet: Z(c.dVet), costPerPig: Z(c.costPerPig), oneOff: Z(c.oneOff), years: y > 0 ? y : 1 },
              theta: { dAdg: Z(c.dAdg), dMort: Z(c.dMort), dFcr: Z(c.dFcr) } };
   }
 
@@ -89,9 +99,11 @@
     var h = herdObj();
     if (!h.a) { R = { error: h.empty ? T('missing') : F('bad_input', { f: h.bad.join(', ') }) }; return; }
     var ch = changeObj(), b = h.b, a = h.a;
+    if (ch.bad.length) { R = { error: F('bad_input', { f: ch.bad.join(', ') }) }; return; }
     var run = Model.run(b, a, Object.assign({}, ch.costs, ch.theta));
     var rows = Engine.ladder(SPEC, b, a, ch.costs, ch.theta);
     if (state.stage !== 'fin') rows = rows.slice(0, 1);
+    if (state.tab === 'prog') { R = { b: b, a: a, ch: ch, rows: rows }; return; }
     var boxes = state.stage === 'fin' ? Engine.rungBoxes(SPEC) : [];
     var pr = SPEC.price_risk;
     var sim = Engine.simulate(b, a, ch.costs, ch.theta, boxes, V(pr.draws), V(pr.seed), pr.pairs);
@@ -164,17 +176,17 @@
     R.rows.forEach(function (r) {
       var meta = rungs[r.id], sim = R.sim[r.id] || {};
       clamp = clamp || r.clamp;
-      var adopt = r.decision.indexOf('adopt') === 0;
+      var adopt = r.decision.indexOf('adopt') === 0, extra = Engine.thresholds(r.L, r.U);
       html += '<tr><td><strong>' + r.id + '</strong></td><td>' + esc(meta[state.lang]) + '<br><span class="small">' + esc(meta['assumption_' + state.lang]) + '</span></td>' +
         '<td class="num">' + ivl(r.box.dAdg, 1) + '</td><td class="num">' + ivl(r.box.dMort, 2) + '</td><td class="num">' + ivl(r.box.dFcr, 3) + '</td>' +
         '<td class="num">' + (r.L === r.U ? money(r.L) : money(r.L) + '<br>' + money(r.U)) + '</td>' +
         '<td class="dec ' + (adopt ? 'good' : (r.decision === 'indifferent' ? '' : 'bad')) + '">' + esc(T('d_' + r.decision)) + '</td>' +
-        '<td class="num">' + money(r.dominant_up_to) + '</td><td class="num">' + money(r.minimax_regret_up_to) + '</td>' +
+        '<td class="num">' + money(extra.dominant_up_to) + '</td><td class="num">' + money(extra.minimax_regret_up_to) + '</td>' +
         '<td class="num">' + (r.id === 'R0' ? '–' : nf(100 * sim.share_adopt, 1) + ' %') + '</td></tr>';
     });
     html += '</tbody></table></div>';
     if (clamp) html += '<p class="note warn">' + esc(T('clamp_warn')) + '</p>';
-    html += '<p class="hint">' + esc(T('rule_text')) + '</p>';
+    html += '<p class="hint">' + esc(T('budget_note')) + '</p><p class="hint">' + esc(T('rule_text')) + '</p>';
     html += figure();
     if (R.r4) {
       var r4 = R.r4, dl = function (x) { return T('d_' + x.decision); };
@@ -259,7 +271,7 @@
       var emaDdd = '';
       if (sub && route) { try { emaDdd = nf(Engine.dddvet(SPEC, sub, route), 1) + ' ' + T('amu_auto'); } catch (e) { emaDdd = ''; } }
       return '<div class="amurow">' +
-        '<div class="field"><label>' + esc(T('amu_cat')) + '</label>' + sel(i, 'category', CATS.map(function (c) { return [c, T('c_' + c)]; }), r.category) + '</div>' +
+        '<div class="field"><label>' + (i + 1) + '. ' + esc(T('amu_cat')) + '</label>' + sel(i, 'category', CATS.map(function (c) { return [c, T('c_' + c)]; }), r.category) + '</div>' +
         '<div class="field"><label>' + esc(T('amu_mode')) + '</label>' + sel(i, 'mode', [['group', T('amu_group')], ['individual', T('amu_ind')]], r.mode) + '</div>' +
         '<div class="field"><label>' + esc(T('amu_sub')) + '</label>' + sel(i, 'substance', [['', T('amu_other')]].concat(SUBST.map(function (x) { return [x, x]; })), sub) + '</div>' +
         '<div class="field"><label>' + esc(T('amu_ameg')) + '</label>' + sel(i, 'ameg', [['', auto ? auto + ' (' + T('amu_auto') + ')' : '–'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']], r.ameg) + '</div>' +
@@ -275,73 +287,117 @@
       '<p class="hint">' + esc(T('amu_note')) + '</p><h2>' + esc(T('amu_h_res')) + '</h2><div id="res-amu"></div><h2>' + esc(T('amu_h_ref')) + '</h2>' + amuRefs();
   }
   function amuCompute() {
-    var cats = {}, annual = 0;
+    var cats = {}, errors = [], days = [], doses = [];
     CATS.forEach(function (c) {
       var v = state.amu.cats[c] || {}, n = P(v.animals), d = P(v.period);
       if (n > 0 && d > 0) cats[c] = { animal_days: n * d, stage_days: c === 'sows' ? null : (P(v.stage) > 0 ? P(v.stage) : null), period: d };
     });
-    var rows = [];
-    state.amu.rows.forEach(function (r) {
-      if (!(r.category in cats)) return;
+    state.amu.rows.forEach(function (r, i) {
+      function invalid(field) {
+        var msg = field === 'amu_denominator' ? T(field) : F('amu_positive', { name: T(field) });
+        errors.push(F('amu_check', { i: i + 1, cat: T('c_' + r.category), field: msg }));
+      }
+      if (!(r.category in cats)) return invalid('amu_denominator');
       var o = { category: r.category, mode: r.mode, ameg: r.ameg };
       if (r.substance) o.substance = r.substance;
       if (r.entry === 'mg') {
-        if (!(P(r.mg) > 0)) return;
+        if (!(P(r.mg) > 0)) return invalid('amu_mg');
         o.mg = P(r.mg);
-        if (P(r.dddvet) > 0) o.dddvet = P(r.dddvet);
-        else if (r.substance) { var rs = routesFor(r.substance); o.route = rs.indexOf(r.route) >= 0 ? r.route : rs[0]; try { if (!(Engine.dddvet(SPEC, r.substance, o.route) > 0)) return; } catch (e) { return; } }
-        else return;
-      } else { o.animals = Z(r.animals); o.days = Z(r.days); }
-      rows.push(o);
+        if (String(r.dddvet == null ? '' : r.dddvet).trim()) o.dddvet = P(r.dddvet);
+        else if (r.substance) {
+          var rs = routesFor(r.substance);
+          if (rs.length) o.dddvet = Engine.dddvet(SPEC, r.substance, rs.indexOf(r.route) >= 0 ? r.route : rs[0]);
+        }
+        if (!(o.dddvet > 0)) return invalid('amu_ddd');
+        doses.push(o);
+      } else {
+        o.animals = P(r.animals); o.days = P(r.days);
+        if (!(o.animals > 0)) return invalid('amu_n');
+        if (!(o.days > 0)) return invalid('amu_d');
+        days.push(o);
+      }
     });
+    if (errors.length) return { error: errors.join(' ') };
     if (!Object.keys(cats).length) return null;
-    var res = Engine.herdAmu(SPEC, cats, rows);
-    for (var c in cats) annual += res.treatment_days[c] * 365 / cats[c].period;
-    res.annual = annual;
-    res.cats = cats;
-    return res;
+    function summary(rows, byMass) {
+      var res = Engine.herdAmu(SPEC, cats, rows);
+      res.byMass = byMass;
+      res.annual = 0;
+      for (var c in cats) res.annual += res.treatment_days[c] * 365 / cats[c].period;
+      return res;
+    }
+    if (days.length && doses.length) return { mixed: [summary(days, false), summary(doses, true)] };
+    return doses.length ? summary(doses, true) : summary(days, false);
   }
   function resAmu() {
     var r = amuCompute();
-    if (!r) return '<p class="lead">' + esc(T('missing')) + '</p>';
-    var h = '';
-    CATS.forEach(function (c) { if (c in r.cats) h += row(T('c_' + c) + ': ' + T('amu_ti'), nf(r.ti[c], 2)); });
-    h += row(T('amu_life'), nf(r.lifetime_ti, 2)) + row(T('amu_groupshare'), nf(100 * r.group_share, 1) + ' %') + row(T('amu_bshare'), nf(100 * r.ameg_b_share, 1) + ' %') + row(T('amu_total'), nf(r.total_treatment_days, 0));
+    if (!r) return '<p class="lead">' + esc(T('amu_denominator')) + '</p>';
+    if (r.error) return '<p class="note warn">' + esc(r.error) + '</p>';
+    if (r.mixed) return '<p class="note warn">' + esc(T('amu_mixed')) + '</p>' + r.mixed.map(amuSummary).join('');
+    return amuSummary(r);
+  }
+  function amuSummary(r) {
+    var h = '<h3>' + esc(T(r.byMass ? 'amu_by_mg' : 'amu_by_days')) + '</h3>';
+    CATS.forEach(function (c) { if (c in r.ti) h += row(T('c_' + c) + ' · ' + T(r.byMass ? 'amu_ti_mg' : 'amu_ti'), nf(r.ti[c], 2)); });
+    var incomplete = r.ameg_b_bounds && !isFinite(r.ameg_b_share);
+    var share = incomplete ? ivl(r.ameg_b_bounds.map(function (x) { return 100 * x; }), 1) : nf(100 * r.ameg_b_share, 1);
+    h += row(T('amu_life'), nf(r.lifetime_ti, 2)) + row(T('amu_groupshare'), nf(100 * r.group_share, 1) + ' %') + row(T('amu_bshare'), share + ' %');
+    if (incomplete) h += '<p class="note warn">' + esc(T('amu_unknown')) + '</p>';
+    h += row(T(r.byMass ? 'amu_total_mg' : 'amu_total'), nf(r.total_treatment_days, r.byMass ? 2 : 0));
     return h;
   }
   function amuRefs() {
     var h = '<div class="scroll"><table class="lad"><thead><tr><th>' + esc(T('ref_study')) + '</th><th>' + esc(T('ref_metric')) + '</th><th>' + esc(T('ref_median')) + '</th><th>' + esc(T('ref_spread')) + '</th></tr></thead><tbody>';
     SPEC.amu.references.forEach(function (r) {
-      var per1000 = r.metric.indexOf('1000') >= 0, f = per1000 ? 0.1 : 1;
-      var spread = r.p10 !== undefined ? 'P10–P90 ' + nf(r.p10, 1) + '–' + nf(r.p90, 1) + ', max ' + nf(r.max, 1) : 'Q25–Q75 ' + nf(r.q25 * f, 2) + '–' + nf(r.q75 * f, 2);
-      h += '<tr><td>' + esc(r['label_' + state.lang]) + '</td><td>' + esc(r.metric) + '</td><td class="num">' + nf(r.median * f, per1000 ? 2 : 1) + '</td><td class="num">' + spread + '</td></tr>';
+      var f = V(SPEC.amu.ti_per) / r.per, fmt = function (x) { return nf(x * f, f === 1 ? 1 : 2); };
+      var spread = r.p10 !== undefined ? 'P10–P90 ' + fmt(r.p10) + '–' + fmt(r.p90) + ', max ' + fmt(r.max) : 'Q25–Q75 ' + fmt(r.q25) + '–' + fmt(r.q75);
+      h += '<tr><td>' + esc(r['label_' + state.lang]) + '</td><td>' + esc(r.metric + ' ' + F('ref_per', { n: V(SPEC.amu.ti_per) })) + '</td><td class="num">' + fmt(r.median) + '</td><td class="num">' + spread + '</td></tr>';
     });
     return h + '</tbody></table></div><p class="hint">' + esc(T('amu_ref_note')) + '</p>';
   }
 
   /* Programme level */
+  function studyContext() {
+    var s = SPEC.programme.minapig_by_stage[state.stage], f = V(SPEC.amu.ti_per) / s.per;
+    var message = F('prog_study', { n: s.n, before: nf(s.medians[0] * f, 2), after: nf(s.medians[1] * f, 2),
+      p: s.op + ' ' + nf(s.p, s.op === '<' ? 3 : 2) });
+    return '<p class="note"><strong>' + esc(T('stage_' + state.stage)) + '</strong> · ' + esc(message) + ' ' +
+      esc(T('prog_' + state.stage)) + ' <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7050127/#Tab3">' + esc(T('prog_source')) + '</a></p>';
+  }
+  function amuSource() {
+    var r = amuCompute();
+    return r && r.annual > 0 && isFinite(r.annual) ? r : null;
+  }
   function tabProg() {
-    var p = state.prog, iv0 = Engine.reductionInterval(SPEC);
+    var p = state.prog, iv0 = Engine.reductionInterval(SPEC), source = amuSource();
+    var td = p.fromAmu ? (source ? String(source.annual).replace('.', state.lang === 'pl' ? ',' : '.') : '') : p.td;
+    if (p.rlo === '') p.rlo = nf(100 * iv0[0], 0);
+    if (p.rhi === '') p.rhi = nf(100 * iv0[1], 0);
     var opts = (state.stage === 'fin' ? ['R0', 'R1', 'R2', 'R3', 'R4'] : ['R0']).map(function (x) { return [x, x]; });
     return '<p class="lead">' + esc(T('prog_lead')) + '</p><div class="cols"><div class="col"><div class="fields">' +
-      field('prog', 'td', 'prog_td', '', 'decimal', p.td) +
-      '<div class="field"><label>&nbsp;</label><button type="button" class="btn ghost small" data-act="fromamu">' + esc(T('prog_from_amu')) + '</button></div>' +
-      field('prog', 'rlo', 'prog_rlo', 'u_pct', 'decimal', p.rlo === '' ? nf(100 * iv0[0], 0) : p.rlo) +
-      field('prog', 'rhi', 'prog_rhi', 'u_pct', 'decimal', p.rhi === '' ? nf(100 * iv0[1], 0) : p.rhi) +
+      field('prog', 'td', 'prog_td', '', 'decimal', td) +
+      '<div class="field"><label>&nbsp;</label><button type="button" class="btn ghost small" data-act="fromamu"' + (source ? '' : ' disabled') + '>' + esc(T('prog_from_amu')) + '</button></div>' +
+      field('prog', 'rlo', 'prog_rlo', 'u_pct', 'decimal', p.rlo) +
+      field('prog', 'rhi', 'prog_rhi', 'u_pct', 'decimal', p.rhi) +
       '<div class="field wide"><label>' + esc(T('prog_rung')) + '</label>' + '<select data-scope="prog" data-k="rung">' + opts.map(function (o) { return '<option' + (p.rung === o[0] ? ' selected' : '') + '>' + o[0] + '</option>'; }).join('') + '</select></div>' +
-      '</div><p class="hint">' + esc(T('prog_warn')) + '</p></div><div class="col" id="res-prog"></div></div>';
+      '</div><p class="hint">' + esc(T('prog_warn')) + '</p>' + studyContext() + '</div><div class="col" id="res-prog"></div></div>';
   }
   function resProg() {
     if (R.error) return '<p class="lead">' + esc(R.error) + '</p>';
-    var p = state.prog, iv0 = Engine.reductionInterval(SPEC);
-    var td = P(p.td), rlo = (p.rlo === '' ? 100 * iv0[0] : P(p.rlo)) / 100, rhi = (p.rhi === '' ? 100 * iv0[1] : P(p.rhi)) / 100;
-    if (!(td > 0) || !(rhi >= rlo)) return '<p class="lead">' + esc(T('missing')) + '</p>';
+    var p = state.prog, source = p.fromAmu ? amuSource() : null;
+    var td = p.fromAmu ? (source && source.annual) : P(p.td), rlo = P(p.rlo) / 100, rhi = P(p.rhi) / 100;
+    if (!(td > 0)) return '<p class="lead">' + esc(T('prog_missing')) + '</p>';
+    if (!(rlo <= rhi && rhi <= 1)) return '<p class="note warn">' + esc(T('prog_range')) + '</p>';
     var rr = R.rows.filter(function (x) { return x.id === p.rung; })[0] || R.rows[0];
-    var o = Engine.costPerAvoidedDay(td, rlo, rhi, rr.L, rr.U, R.run.B.cost);
+    var cost = Engine.annualCostBounds(R.b, R.a, R.ch.costs, rr.box);
+    var o = Engine.costPerAvoidedDay(td, rlo, rhi, rr.L, rr.U, cost);
     var rg = function (x, d, u) { return nf(x[0], d) + ' ' + T('to') + ' ' + nf(x[1], d) + (u ? '\u00a0' + T('cur') : ''); };
-    var h = row(T('prog_avoided'), rg(o.avoided_days, 0));
+    var h = source ? '<p class="hint">' + esc(T('prog_linked') + ' ' + T(source.byMass ? 'prog_mg' : 'prog_days')) + '</p>' : '';
+    h += row(T('prog_avoided'), rg(o.avoided_days, o.avoided_days[0] < 1 ? 2 : 0));
     if (!o.gross) return h + '<p class="note warn">' + esc(T('prog_none')) + '</p>';
-    return h + row(T('prog_gross'), rg(o.gross, 2, 1)) + row(T('prog_net') + ' (' + rr.id + ')', rg(o.net, 2, 1));
+    if (cost[0] !== cost[1]) h += row(T('r_cost') + ' (' + rr.id + ')', rg(cost, 0, 1));
+    h += row(T('prog_gross') + ' (' + rr.id + ')', rg(o.gross, 2, 1)) + row(T('prog_net') + ' (' + rr.id + ')', rg(o.net, 2, 1));
+    return h + '<p class="hint">' + esc(T('prog_sign')) + '</p>';
   }
 
   function tabAbout() {
@@ -357,7 +413,7 @@
     renderResults();
   }
   function renderResults() {
-    compute();
+    if (state.tab !== 'amu' && state.tab !== 'about') compute();
     var set = function (id, f) { var el = document.getElementById(id); if (el) el.innerHTML = f(); };
     set('res-herd', resHerd); set('res-ladder', resLadder); set('res-amu', resAmu); set('res-prog', resProg);
   }
@@ -373,7 +429,7 @@
     else if (sc === 'change') state.change[state.stage][k] = el.value;
     else if (sc === 'cat') { var c = el.getAttribute('data-c'); state.amu.cats[c] = state.amu.cats[c] || {}; state.amu.cats[c][k] = el.value; }
     else if (sc === 'row') { state.amu.rows[+el.getAttribute('data-i')][k] = el.value; if (k === 'entry' || k === 'substance' || k === 'route') { store(); document.getElementById('amu-rows').innerHTML = amuRows(); } }
-    else if (sc === 'prog') state.prog[k] = el.value;
+    else if (sc === 'prog') { state.prog[k] = el.value; if (k === 'td') state.prog.fromAmu = false; }
     schedule();
   });
   document.addEventListener('change', function (e) {
@@ -394,7 +450,7 @@
     else if (act === 'stage') { state.stage = el.getAttribute('data-stage'); if (state.stage !== 'fin') state.prog.rung = 'R0'; store(); renderTab(); }
     else if (act === 'addrow') { state.amu.rows.push({ category: 'weaned', mode: 'group', ameg: '', entry: 'days' }); store(); document.getElementById('amu-rows').innerHTML = amuRows(); renderResults(); }
     else if (act === 'delrow') { state.amu.rows.splice(+el.getAttribute('data-i'), 1); store(); document.getElementById('amu-rows').innerHTML = amuRows(); renderResults(); }
-    else if (act === 'fromamu') { var r = amuCompute(); if (r) { state.prog.td = String(Math.round(r.annual)); store(); renderTab(); } }
+    else if (act === 'fromamu') { state.prog.fromAmu = true; store(); renderTab(); }
     else if (act === 'example') { example(); store(); renderTab(); }
     else if (act === 'clear') { var lang = state.lang; state = blank(); state.lang = lang; store(); renderShell(); renderTab(); }
     else if (act === 'save') {

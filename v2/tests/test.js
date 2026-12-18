@@ -18,7 +18,7 @@ function cmp(want, got, path, errs) {
   if (typeof want === 'number') {
     nCmp++;
     if (typeof got === 'number') { const d = Math.abs(want - got); maxAbs = Math.max(maxAbs, d); if (want !== 0) maxRel = Math.max(maxRel, d / Math.abs(want)); }
-    if (typeof got !== 'number' || Math.abs(want - got) > Math.max(TOL.absolute, TOL.relative * Math.abs(want))) errs.push(path + ': ' + want + ' vs ' + got);
+    if (!Number.isFinite(got) || Math.abs(want - got) > Math.max(TOL.absolute, TOL.relative * Math.abs(want))) errs.push(path + ': ' + want + ' vs ' + got);
     return;
   }
   if (want !== got) errs.push(path + ': ' + want + ' vs ' + got);
@@ -75,6 +75,11 @@ const b = { n: 1000, wi: 30, wo: 120, adg: 850, fcr: 2.8, mort: 3, price: 4.8, f
 const a = { k: 0.5, fm: Model.maintenanceFeed(30, 120, 13) };
 const lad = E.ladder(S, b, a, { dVet: 3, costPerPig: 3, oneOff: 10000, years: 5 }, { dAdg: 5.9, dMort: 0.6, dFcr: 0 });
 assert.strictEqual(Math.round(lad[0].L), 1452, 'R0 equals v1.1 example');
+// The annualised investment is already paid out of the total fixed-cost limit.
+const extra = E.thresholds(lad[3].L, lad[3].U);
+near(extra.minimax_regret_up_to, lad[3].minimax_regret_up_to - 2000, 1e-9, 'R3 remaining budget');
+near(extra.dominant_up_to, lad[3].L, 1e-9, 'R3 shortfall');
+assert.strictEqual(Math.round(E.thresholds(lad[0].L, lad[0].U).dominant_up_to), 1452);
 // AMU by hand: weaned group 1150 x 5 days; DDD from mg: 20000 / (10 x 2) = 1000; 440000 / (20 x 35) = 628.571...
 const cats = { suckling: { animal_days: 1200 * 26, stage_days: 26 }, weaned: { animal_days: 1150 * 49, stage_days: 49 }, fattening: { animal_days: 1100 * 110, stage_days: 110 } };
 const am = E.herdAmu(S, cats, [{ category: 'weaned', mode: 'group', ameg: 'D', animals: 1150, days: 5 },
@@ -92,6 +97,19 @@ const pr = E.costPerAvoidedDay(10000, 0.13, 0.61, -2000, 1000, 3000);
 near(pr.gross[0], 3000 / 6100, 1e-12, 'gross lower'); near(pr.gross[1], 3000 / 1300, 1e-12, 'gross upper');
 near(pr.net[0], -1000 / 1300, 1e-12, 'net lower'); near(pr.net[1], 2000 / 1300, 1e-12, 'net upper');
 assert.deepStrictEqual(E.reductionInterval(S), [0.13, 0.61]);
+// With no empty days the ADG range gives 900 to 1200 placements and a variable cost.
+const range = { dAdg: [-80, 160], dMort: [0, 0], dFcr: [0, 0] };
+const costs = { costPerPig: 3, oneOff: 10000, years: 5 };
+const annual = E.annualCostBounds({ ...b, adg: 800, emptyDays: 0, refill: true }, a, costs, range);
+assert.deepStrictEqual(E.annualCostBounds(b, a, costs, range), [5000, 5000]);
+const variable = E.costPerAvoidedDay(1000, 0.2, 0.5, -400, 600, annual);
+near(variable.gross[0], 4700 / 500, 1e-9, 'gross lower with refill');
+near(variable.gross[1], 5600 / 200, 1e-9, 'gross upper with refill');
+assert.deepStrictEqual(variable.net, [-3, 2]);
+assert.strictEqual(E.costPerAvoidedDay(1000, 0, 0.5, -400, 600, annual).gross, null);
+for (const [lo, hi] of [[0.8, 0.2], [0.2, 1.01], [0.1, NaN]]) {
+  assert.throws(() => E.costPerAvoidedDay(1000, lo, hi, -400, 600, 300), RangeError);
+}
 // EMA DDDvet lookup and AMEG categories
 assert.strictEqual(E.dddvet(S, 'Colistin', 'Oral except premix'), 5.0);
 assert.strictEqual(E.dddvet(S, 'Ampicillin', 'Premix'), 30, 'premix falls back to oral except premix');
@@ -101,4 +119,14 @@ assert.strictEqual(E.amegCategory(S, 'Amoxicillin + clavulanic acid'), 'C');
 const am2 = E.herdAmu(S, { weaned: { animal_days: 50000, stage_days: 50 } }, [{ category: 'weaned', mode: 'group', substance: 'Colistin', route: 'Oral except premix', mg: 35000 }]);
 near(am2.ti.weaned, 100 * (35000 / (5.0 * 7)) / 50000, 1e-12, 'TI from EMA DDDvet');
 assert.strictEqual(am2.ameg_b_share, 1);
+const classified = [
+  { category: 'weaned', substance: 'Colistin', animals: 10, days: 2 },
+  { category: 'weaned', ameg: 'D', animals: 50, days: 1 },
+  { category: 'weaned', animals: 30, days: 1 }
+];
+const partial = E.herdAmu(S, cats, classified);
+assert.ok(Number.isNaN(partial.ameg_b_share), 'unknown AMEG does not mean non-B');
+assert.deepStrictEqual(partial.ameg_b_bounds, [0.2, 0.5]);
+assert.deepStrictEqual(E.herdAmu(S, cats, classified.slice(2)).ameg_b_bounds, [0, 1]);
+assert.strictEqual(E.herdAmu(S, cats, []).ameg_b_bounds, null);
 console.log('v2 engine: all tests OK (' + nCmp + ' shared vector values within tolerance; largest difference ' + maxAbs.toExponential(2) + ' absolute, ' + maxRel.toExponential(2) + ' relative)');

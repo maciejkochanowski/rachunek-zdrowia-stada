@@ -51,7 +51,7 @@ def test_decisions():
 
 
 def test_threshold_is_where_decision_flips():
-    """Adding the minimax-regret threshold as extra annual fixed cost makes L + U = 0."""
+    """The total limit replaces the annual payment. Only the unused part can be added."""
     b = vectors.EX_B
     a = vectors.assumptions(b)
     box = ladder.rung_boxes()["R3"]
@@ -60,6 +60,10 @@ def test_threshold_is_where_decision_flips():
     thr = ladder.thresholds(bd["G_L"], bd["G_U"])["minimax_regret_up_to"]
     bd2 = ladder.bounds(b, a, dict(ch, oneOff=thr, years=1), box)
     assert bd2["L"] + bd2["U"] == pytest.approx(0, abs=1e-6)
+    extra = ladder.thresholds(bd["L"], bd["U"])["minimax_regret_up_to"]
+    assert extra == pytest.approx(thr - 2000)
+    bd3 = ladder.bounds(b, a, dict(ch, oneOff=10000 + 5 * extra), box)
+    assert bd3["L"] + bd3["U"] == pytest.approx(0, abs=1e-6)
 
 
 def test_mulberry32_known_values():
@@ -130,6 +134,20 @@ def test_amu_by_hand():
         amu.herd_amu(cats, [dict(category="weaned", mg=10, dddvet=0)])
 
 
+def test_ameg_missing_class_bounds_and_zero_use():
+    cats = {"weaned": {"animal_days": 500}}
+    rows = [dict(category="weaned", substance="Colistin", animals=10, days=2),
+            dict(category="weaned", ameg="D", animals=50, days=1),
+            dict(category="weaned", animals=30, days=1)]
+    r = amu.herd_amu(cats, rows)
+    assert math.isnan(r["ameg_b_share"])
+    assert r["ameg_b_bounds"] == pytest.approx((0.2, 0.5))
+    assert amu.herd_amu(cats, rows[-1:])["ameg_b_bounds"] == (0, 1)
+    rows[-1]["ameg"] = "D"
+    assert amu.herd_amu(cats, rows)["ameg_b_share"] == pytest.approx(0.2)
+    assert amu.herd_amu(cats, [])["ameg_b_bounds"] is None
+
+
 def test_programme_interval_and_bounds():
     assert programme.reduction_interval() == (0.13, 0.61)
     assert programme.reduction_interval(include_sensitivity=True) == (0.13, 0.61)
@@ -137,6 +155,26 @@ def test_programme_interval_and_bounds():
     assert r["gross"] == pytest.approx((3000 / 6100, 3000 / 1300))
     assert r["net"] == pytest.approx((-1000 / 1300, 2000 / 1300))
     assert programme.cost_per_avoided_day(10000, 0.0, 0.5, -1, 1, 1)["net"] is None
+
+
+def test_programme_cost_depends_on_selected_growth_range_with_refill():
+    b = dict(vectors.EX_B, refill=True, emptyDays=0, adg=800)
+    a = vectors.assumptions(b)
+    ch = dict(costPerPig=3, oneOff=10000, years=5)
+    box = dict(dAdg=(-80, 160), dMort=(0, 0), dFcr=(0, 0))
+    # No empty days: throughput is proportional to ADG, so 900 to 1200 pigs.
+    cost = programme.annual_cost_bounds(b, a, ch, box)
+    assert cost == pytest.approx((4700, 5600))
+    assert programme.annual_cost_bounds(dict(b, refill=False), a, ch, box) == (5000, 5000)
+    r = programme.cost_per_avoided_day(1000, 0.2, 0.5, -400, 600, cost)
+    assert r["gross"] == pytest.approx((4700 / 500, 5600 / 200))
+    assert r["net"] == pytest.approx((-600 / 200, 400 / 200))
+
+
+@pytest.mark.parametrize("lo, hi", [(0.8, 0.2), (0.2, 1.01), (0.1, math.nan)])
+def test_programme_rejects_impossible_ranges(lo, hi):
+    with pytest.raises(ValueError):
+        programme.cost_per_avoided_day(1000, lo, hi, -10, 10, 300)
 
 
 def test_vectors_file_is_current():
@@ -185,12 +223,23 @@ def test_numbers_in_spec_evidence_match_extraction_sheet():
         assert [-float(x) for x in rows[rid]["value"].split(";")] == progs[pid]
     assert s["amu"]["weights_kg"]["value"] == dict(zip(["suckling", "weaned", "fattening", "gilts", "sows"],
                                                        [int(x) for x in rows["R20_WEIGHTS"]["value"].split(";")]))
+    ti200 = iter((0, 1))
     for ref in s["amu"]["references"]:
         r = rows[ref["id"]]
+        assert f'per {ref["per"]} pig-days' in r["unit"]
         if ref["id"] == "R20_TI200":
-            assert ref["median"] in [float(x) for x in r["value"].split(";")]
+            i = next(ti200)
+            for key, col in (("median", "value"), ("q25", "lo"), ("q75", "hi")):
+                assert ref[key] == float(r[col].split(";")[i])
         else:
             assert ref["median"] == float(r["value"]) and ref["p10"] == float(r["lo"]) and ref["p90"] == float(r["hi"])
+    for stage, rid in (("fin", "R20_TIF"), ("nur", "R20_TIW")):
+        ref = s["programme"]["minapig_by_stage"][stage]
+        r = rows[rid]
+        assert ref["source"] == rid and ref["n"] == int(r["n"])
+        assert ref["medians"] == [float(x) for x in r["value"].split(";")]
+        assert f'per {ref["per"]} pig-days' == r["unit"]
+        assert r["quote"].endswith(str(ref["p"])) and ("<" in r["quote"]) == (ref["op"] == "<")
     assert math.isclose(s["core"]["lung_adg_loss_g_per_pct"]["value"] * 10, float(rows["TH02_LUNG"]["value"]))
 
 

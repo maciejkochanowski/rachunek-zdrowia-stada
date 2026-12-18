@@ -1,5 +1,5 @@
 {
- "spec_version": "2.2.0",
+ "spec_version": "2.3.0.dev0",
  "tolerance": {
   "relative": 1e-09,
   "absolute": 1e-06
@@ -34713,6 +34713,10 @@
     "total_treatment_days": 7516.571428571428,
     "group_share": 0.8486011859510415,
     "ameg_b_share": 0.018359434392580205,
+    "ameg_b_bounds": [
+     0.018359434392580205,
+     0.018359434392580205
+    ],
     "lifetime_ti": 3.518437692350736
    }
   },
@@ -34795,7 +34799,68 @@
     "total_treatment_days": 3296.181249539294,
     "group_share": 0.9851669395105074,
     "ameg_b_share": 0.34672157152064365,
+    "ameg_b_bounds": [
+     0.34672157152064365,
+     0.34672157152064365
+    ],
     "lifetime_ti": 1.57329095235804
+   }
+  },
+  {
+   "categories": {
+    "suckling": {
+     "animal_days": 31200,
+     "stage_days": 26
+    },
+    "weaned": {
+     "animal_days": 56350,
+     "stage_days": 49
+    },
+    "fattening": {
+     "animal_days": 121000,
+     "stage_days": 110
+    },
+    "sows": {
+     "animal_days": 36500,
+     "stage_days": null
+    }
+   },
+   "rows": [
+    {
+     "category": "weaned",
+     "mode": "individual",
+     "ameg": "B",
+     "animals": 40,
+     "days": 3
+    },
+    {
+     "category": "weaned",
+     "mode": "group",
+     "animals": 50,
+     "days": 4
+    }
+   ],
+   "out": {
+    "treatment_days": {
+     "suckling": 0.0,
+     "weaned": 320.0,
+     "fattening": 0.0,
+     "sows": 0.0
+    },
+    "ti": {
+     "suckling": 0.0,
+     "weaned": 0.5678793256433008,
+     "fattening": 0.0,
+     "sows": 0.0
+    },
+    "total_treatment_days": 320.0,
+    "group_share": 0.625,
+    "ameg_b_share": null,
+    "ameg_b_bounds": [
+     0.375,
+     1.0
+    ],
+    "lifetime_ti": 0.15041128084606345
    }
   }
  ],
@@ -34864,6 +34929,33 @@
     ],
     "gross": null,
     "net": null
+   }
+  },
+  {
+   "in": [
+    3410,
+    0.13,
+    0.61,
+    -81242.99980741389,
+    102254.93332303748,
+    [
+     4403.139411044509,
+     5563.003430889192
+    ]
+   ],
+   "out": {
+    "avoided_days": [
+     443.3,
+     2080.1
+    ],
+    "gross": [
+     2.1167921787628043,
+     12.549071578816132
+    ],
+    "net": [
+     -230.66756896692414,
+     183.2686663826165
+    ]
    }
   }
  ],
