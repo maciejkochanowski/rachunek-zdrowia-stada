@@ -57,6 +57,23 @@
     }).join('');
   }
 
+  function feedFields(h) {
+    return '<details class="feed-check"' + (h.batchSold || h.batchFeed ? ' open' : '') + '><summary>' + esc(T('feed_title')) + '</summary>' +
+      '<p class="hint">' + esc(T('feed_help')) + '</p><div class="fields">' +
+      field('herd', 'batchSold', 'feed_sold', '', 'numeric', h.batchSold) +
+      field('herd', 'batchFeed', 'feed_kg', 'u_kg', 'decimal', h.batchFeed) +
+      '</div></details><div id="res-fcr" role="status"></div>';
+  }
+  function resFeedCheck() {
+    var h = state.herd[state.stage];
+    if ([h.batchSold, h.batchFeed].every(function (v) { return v == null || !String(v).trim(); })) return '';
+    var c = Engine.feedCheck(P(h.wi), P(h.wo), P(h.fcr), P(h.batchSold), P(h.batchFeed));
+    if (!c) return '<p class="note warn">' + esc(T('feed_invalid')) + '</p>';
+    return '<p class="note' + (c.consistent ? '' : ' warn') + '"><strong>' +
+      esc(F('feed_actual', { fcr: nf(c.observed, 3) })) + '</strong> ' +
+      esc(F('feed_expected', { kg: nf(c.expected, 2) })) + ' ' + esc(T(c.consistent ? 'feed_ok' : 'feed_warn')) + '</p>';
+  }
+
   function herdObj() {
     var h = state.herd[state.stage], b = {};
     ['n', 'wi', 'wo', 'adg', 'fcr', 'mort', 'feedPrice', 'weaner', 'vet', 'dayCost', 'emptyDays'].forEach(function (k) { b[k] = P(h[k]); });
@@ -99,8 +116,11 @@
     var h = herdObj();
     if (!h.a) { R = { error: h.empty ? T('missing') : F('bad_input', { f: h.bad.join(', ') }) }; return; }
     var ch = changeObj(), b = h.b, a = h.a;
+    if (b.adg + ch.theta.dAdg <= 0) ch.bad.push(T('f_dadg'));
+    if (b.mort - ch.theta.dMort >= 100) ch.bad.push(T('f_dmort'));
     if (ch.bad.length) { R = { error: F('bad_input', { f: ch.bad.join(', ') }) }; return; }
     var run = Model.run(b, a, Object.assign({}, ch.costs, ch.theta));
+    if (!(run.B.fcr > 0) || !isFinite(run.B.fcr)) { R = { error: T('fcr_invalid') }; return; }
     var rows = Engine.ladder(SPEC, b, a, ch.costs, ch.theta);
     if (state.stage !== 'fin') rows = rows.slice(0, 1);
     if (state.tab === 'prog') { R = { b: b, a: a, ch: ch, rows: rows }; return; }
@@ -147,11 +167,13 @@
     var c = state.change[state.stage], h = state.herd[state.stage];
     return '<div class="cols"><div class="col">' +
       '<h2>' + esc(T('h_herd')) + '</h2><div class="fields">' + stageSwitch() + herdFields() + '</div>' +
+      feedFields(h) +
       '<label class="chk"><input type="checkbox" data-scope="herd" data-k="refill"' + (h.refill ? ' checked' : '') + '>' + esc(T('f_refill')) + '</label>' +
       '<h2>' + esc(T('h_assume')) + '</h2><div class="fields">' + field('assume', 'k', 'f_k', 'u_share', 'decimal', state.assume.k) + field('assume', 'mj', 'f_mj', 'u_mj', 'decimal', state.assume.mj) + '</div>' +
       '<p class="hint">' + esc(T('note_assume')) + '</p>' +
       '</div><div class="col">' +
       '<h2>' + esc(T('h_effect')) + '</h2><div class="fields">' + FIELDS_EFFECT.map(function (f) { return field('change', f[0], f[1], f[2], f[3], c[f[0]]); }).join('') + '</div>' +
+      '<p class="hint">' + esc(T('fcr_help')) + '</p>' +
       '<h2>' + esc(T('h_cost')) + '</h2><div class="fields">' + FIELDS_COST.map(function (f) { return field('change', f[0], f[1], f[2], f[3], c[f[0]]); }).join('') + '</div>' +
       '<h2>' + esc(T('h_result')) + '</h2><div id="res-herd"></div></div></div>';
   }
@@ -160,8 +182,15 @@
     var r = R.run, s = R.sim.R0, pr = SPEC.price_risk;
     return '<p class="kicker">' + esc(T('r_net')) + '</p><p class="big ' + (r.net >= 0 ? 'good' : 'bad') + '">' + money(r.net) + '</p><p class="kicker">' + esc(T('r_per_year')) + '</p>' +
       row(T('r_margin_a'), money(r.A.parts.margin)) + row(T('r_margin_b'), money(r.B.parts.margin)) + row(T('r_pigs_b'), nf(r.B.pigs, 0)) + row(T('r_cost'), money(r.B.cost)) +
+      row(T('r_fcr'), nf(r.A.fcr, 3) + ' → ' + nf(r.B.fcr, 3)) + '<div id="res-zero"></div>' +
       '<h3>' + esc(F('r_price_risk', { y0: pr.years[0], y1: pr.years[1], n: nf(V(pr.draws), 0) })) + '</h3>' +
       row(T('r_p05'), money(s.p05)) + row(T('r_p50'), money(s.p50)) + row(T('r_p95'), money(s.p95)) + row(T('r_pneg'), nf(100 * s.p_negative, 1) + ' %');
+  }
+  function resZero() {
+    if (R.error) return '';
+    var net = Engine.noImprovement(R.b, R.a, R.ch.costs);
+    return '<div class="note"><p><strong>' + esc(F('zero_result', { net: money(net) })) + '</strong></p><p>' +
+      esc(T('zero_help')) + (state.tab === 'prog' ? ' ' + esc(T('zero_amu')) : '') + '</p></div>';
   }
   function row(l, v) { return '<div class="row"><span>' + esc(l) + '</span><strong>' + v + '</strong></div>'; }
 
@@ -380,7 +409,7 @@
       field('prog', 'rlo', 'prog_rlo', 'u_pct', 'decimal', p.rlo) +
       field('prog', 'rhi', 'prog_rhi', 'u_pct', 'decimal', p.rhi) +
       '<div class="field wide"><label>' + esc(T('prog_rung')) + '</label>' + '<select data-scope="prog" data-k="rung">' + opts.map(function (o) { return '<option' + (p.rung === o[0] ? ' selected' : '') + '>' + o[0] + '</option>'; }).join('') + '</select></div>' +
-      '</div><p class="hint">' + esc(T('prog_warn')) + '</p>' + studyContext() + '</div><div class="col" id="res-prog"></div></div>';
+      '</div><p class="hint">' + esc(T('prog_warn')) + '</p>' + studyContext() + '</div><div class="col"><div id="res-prog"></div><div id="res-zero"></div></div></div>';
   }
   function resProg() {
     if (R.error) return '<p class="lead">' + esc(R.error) + '</p>';
@@ -416,6 +445,7 @@
     if (state.tab !== 'amu' && state.tab !== 'about') compute();
     var set = function (id, f) { var el = document.getElementById(id); if (el) el.innerHTML = f(); };
     set('res-herd', resHerd); set('res-ladder', resLadder); set('res-amu', resAmu); set('res-prog', resProg);
+    set('res-fcr', resFeedCheck); set('res-zero', resZero);
   }
   var timer = null;
   function schedule() { clearTimeout(timer); timer = setTimeout(function () { store(); renderResults(); }, 250); }

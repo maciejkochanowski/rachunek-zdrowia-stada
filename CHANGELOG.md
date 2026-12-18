@@ -2,6 +2,8 @@
 
 ## Unreleased (2.3.0.dev0)
 
+- Show herd FCR before and after the change, clarify the additional feed saving, and optionally check
+  FCR against batch feed records. Show the annual cost of no improvement and explain zero avoided days.
 - The decision table shows remaining spending after the annual investment charge. The gross cost per
   avoided treatment day uses the selected row's throughput range with refill.
 - Added stage-specific MINAPIG results alongside the reduction assumptions. Reference values and labels

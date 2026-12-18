@@ -25,6 +25,19 @@ After the change: `ADG_B = ADG + dAdg`, `mort_B = max(0, mort - dMort)`, `D_B = 
 pigs per year is `n_B = n (D_A + E_d) / (D_B + E_d)` (E_d empty days), otherwise `n_B = n`. Annual cost of the
 change `C = n_B costPerPig + oneOff / years`. Net benefit `NB = n_B margin_B - C - n margin_A`.
 
+The displayed final herd FCR is `(s_B + k m_B) F_B / (s_B G)`. At `dFcr = 0`, changes in daily gain
+and mortality can still change this ratio. Enter only the additional feed saving per kg gain. When both
+batches have measured FCRs, calculate each baseline separately to avoid counting the same saving twice.
+
+The optional batch check divides total feed (including feed eaten by pigs that died) by `sold × G`.
+Use the count sold or transferred in that batch, independently of annual placements. To check for rounding,
+vary each weight by ±0.05 kg and FCR by ±0.005, then compare total feed with the range of `sold × G × FCR`.
+The check never replaces the entered FCR.
+
+The no-improvement comparison sets `dAdg`, `dMort`, `dFcr` and `dVet` to zero. Annual net benefit is
+`−(n costPerPig + oneOff / years)`. With unchanged antimicrobial use, zero days are avoided and the cost
+per avoided day is undefined. This comparison leaves R0–R4 and the study reduction ranges unchanged.
+
 The maintenance coefficient and exponent are as given by Lee et al. (2016), who attribute them to NRC (2012);
 NRC (2012) itself was not opened. The lung-lesion coefficient (37 g/day per 10 % of lung) is from Thacker et al.
 (2002), who give no primary citation.
@@ -33,12 +46,12 @@ NRC (2012) itself was not opened. The lung-lesion coefficient (37 g/day per 10 %
 
 The effect of a herd programme on three outcomes is described by a box
 `theta = (dAdg, dMort, dFcr)`: increase in ADG (g/day), reduction in finisher mortality (percentage points),
-reduction in FCR (kg/kg). R0 is the user's independent scenario. The evidence ranges R1 to R4 are nested by construction.
+additional feed reduction per kg gain (kg/kg). R0 is the user's independent scenario. The evidence ranges R1 to R4 are nested by construction.
 
 | Rung | Adds | dAdg | dMort | dFcr | Identifying assumption |
 |---|---|---|---|---|---|
 | R0 | user point | entered | entered | entered | the user knows the effect |
-| R1 | Flemish DID point (Rojo-Gimeno et al. 2016, Table 7); dFcr = 0 | 5.9 | 1.1 | 0 | the DID estimate transfers exactly; FCR unchanged (not reported, assumption) |
+| R1 | Flemish DID point (Rojo-Gimeno et al. 2016, Table 7) | 5.9 | 1.1 | 0 | the DID estimate transfers exactly. FCR was unreported, so we assume no additional feed saving. |
 | R2 | MINAPIG change in medians (Collineau 2016 thesis) | 5.1 to 5.9 | 0.9 to 1.1 | 0 | effect between the two programmes |
 | R3 | Flemish 95 % CI (est ± 1.96 SE); rounding of MINAPIG medians to 0.1 | −0.76 to 12.56 | 0.12 to 2.08 | −0.1 to 0.1 | sampling error of the controlled study and reporting precision |
 | R4 | sharp bounds on the MINAPIG mean change from quartiles | −177.95 to 172.2 | −2.325 to 2.825 | −0.475 to 0.475 | only the marginal quartiles before and after, and the plausible range |
@@ -196,10 +209,11 @@ or negative the app withholds both ratios. No single-measure effects are inferre
 
 ## 8. What the tool does not claim
 
-No validation in Polish herds; no causal effect of single measures; no transport of 2010 to 2015 effects from
-Belgium, France, Germany and Sweden (partly with therapeutic zinc oxide, no longer permitted) to Polish herds
-in 2026; no audited AMU from user records; no dosing advice (DDDvet is a technical unit); no prediction of a
-herd's gain. The literature review was done by one reviewer.
+The [Polish accounting check](../VALIDATION.md#polish-batch-check) leaves predictive accuracy for annual
+programme returns untested. The tool does not estimate causal effects of single measures or establish that
+the 2010–2015 results from Belgium, France, Germany and Sweden transfer to Polish herds. Some participating
+herds used therapeutic zinc oxide, which is no longer permitted. The tool does not audit antimicrobial use,
+advise on doses (DDDvet is a technical unit) or predict a herd's gain. One reviewer assessed the literature.
 
 ## References
 
