@@ -2,7 +2,6 @@
 import math
 
 from . import ladder as lad
-from . import model
 
 M32 = 0xFFFFFFFF
 
@@ -52,7 +51,7 @@ def simulate(b, a, change, user_theta, boxes, n, seed, pairs):
     for fp, ff in draws(n, seed, pairs):
         bb = dict(b, price=b["price"] * fp, feedPrice=b["feedPrice"] * ff)
         if user_theta is not None:
-            nb0.append(model.run(bb, a, dict(change, **user_theta))["net"])
+            nb0.append(lad.scenario(bb, a, dict(change, **user_theta))["net"])
         for rid, box in boxes.items():
             bd = lad.bounds(bb, a, change, box)
             d = lad.decide(bd["L"], bd["U"])["decision"]

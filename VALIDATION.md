@@ -4,6 +4,9 @@ Plan frozen in `DESIGN.md` section 5 (approved 4 December 2026). Results of 4 De
 (the D1 and D2 results are unchanged from 2.0.0; D3 and D4 were rerun on 2.2.0).
 A test with an unresolved input ambiguity is reported as INCONCLUSIVE, not tuned. No herd data of our own were used.
 
+The [2.4.0 checks](#version-240) below supersede the earlier example decisions and FCR interpretation.
+Older results remain here for comparison.
+
 | Test | Result | One-line reason |
 |---|---|---|
 | D1a-0 data integrity of the MINAPIG per-herd economics | PASS | 33/33 rows found in the thesis; identity holds to 0.01 EUR; thesis quartiles reproduced |
@@ -183,6 +186,45 @@ Total feed agreed with the stated FCR within the [rounding limits](docs/METHODS.
 in 11 of 12 groups. In the last study, group E3, 10 pigs gained 126.6 − 33.7 = 92.9 kg each on average.
 The reported 2,322.2 kg of feed implies FCR 2.500. FCR 2.53 implies 2,350.37 kg (at least 2,343.20 kg
 allowing for rounding). The calculator flags this discrepancy and retains the user's FCR.
+
+## Version 2.4.0
+
+The same public data were reused without fitting parameters. Accounting, model sensitivity and predictive
+performance are separate questions. The 12 Polish groups above are clustered in three publications, with
+10 groups of 10 animals each and two large groups. The feeding comparisons do not establish the causal
+effect of a health programme.
+
+- Comparative accounting. The new batch form reproduced margins from sales, purchases and feed totals
+  for all 12 groups and nine differences relative to each study's first group. For example, the two
+  Dróżdż groups give 66.36 and 56.00 PLN per placement, a change of −10.36 PLN. No annualisation was used.
+- Conditional check. For the same nine comparisons, keep the target group's weights, mortality, purchase
+  costs and feed prices, using the reference group's live price and feed mix. Reprice the estimated FCR
+  at those weights. Mean absolute margin errors were 0.81 PLN/placement with published target FCR, 9.80
+  with FCR estimated from observed changes in daily gain and mortality, and 10.70 with reference FCR.
+  Weighted by placements these became 0.65, 7.45 and 5.84. There is no consistent advantage of estimating
+  FCR over keeping it constant. Known FCR reuses the outcome. The 0.58 PLN figure above uses different inputs.
+- EU check. With fixed starting-group weights and observed changes in growth and mortality, estimated
+  and reported FCR were 1.765 and 1.610 in [Belgian nursery pigs](https://doi.org/10.3390/ani12172231),
+  2.771 and 2.750 in [French finishers](https://doi.org/10.1186/s40813-017-0077-y) and 2.802 and 2.830
+  in [German finishers](https://doi.org/10.1016/j.heliyon.2021.e06714). The Belgian direction was wrong.
+  The French subset included healthy pairs. The German starting-group final weight was approximated from
+  days and growth. Across seven year-to-year changes in [Irish Teagasc reports](https://teagasc.ie/wp-content/uploads/uploads/media/website/publications/2026/National-Pig-Herd-Performance-Report-2025.pdf)
+  (2018–2025), FCR mean absolute error was 0.030 versus 0.049 at constant FCR. These are aggregate figures.
+  In a [separate French dataset](https://doi.org/10.5281/zenodo.7788872), the median mortality reduction
+  in nine paired farms was zero. Treating R1 as a farm prediction gave a mean absolute error of 1.80
+  percentage points versus 1.08 assuming no change.
+- Implementation. Across the 19 Polish and EU comparisons above, the direct input reproduced the specified
+  FCR. For nine Polish pairs, at reference weights and prices with no programme charge, the break-even
+  FCR set incremental net benefit to zero within 1e-6 PLN. For 12 Polish baselines, independent direct
+  feed accounting reproduced 48 R1–R4 intervals (252 corners, no assumed programme or daily costs).
+  These are arithmetic checks. The JavaScript and Python tests also compare 15,911 numeric reference values.
+
+For the in-app example, R0 gives +1,451.65 PLN/year, +1.45 PLN per placement and a break-even FCR of
+2.7988. Holding FCR at 2.800 with the other changes retained gives −121.41 PLN/year. With no benefits
+the programme costs 5,000 PLN/year. At the example prices the new ranges in PLN/year are R1 +1,204,
+R2 +635 to +1,204, R3 −11,771 to +14,381 and R4 −65,622 to +61,692. The R1 assumption of unchanged
+herd FCR is explicit. Direct input does not improve the estimate when the final FCR is unknown.
+Prospective, independent annual net benefit and causal programme effects remain unvalidated.
 
 ## How to rerun
 

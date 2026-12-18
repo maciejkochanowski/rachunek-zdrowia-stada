@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased (2.3.0.dev0)
+## 2.4.0 (18 December 2026)
+
+- R0 accepts a final whole-herd FCR in place of the extra feed saving. Older files keep their estimated
+  R0 results. The app shows break-even FCR, net benefit per pig placed after the change and the result
+  at unchanged FCR. Two completed batches can be compared using their own weights, totals and counts.
+- R1–R4 now apply total changes in herd FCR once. The Flemish study did not report FCR, so R1 assumes
+  constant herd FCR. This affects the decision table, sensitivity, price draws and net cost per avoided
+  treatment day. Historical ranges and the treatment-use calculation are unchanged.
+- Rechecked public Polish and EU data. See [validation](VALIDATION.md#version-240).
+
+### Included development changes from 2.3.0.dev0
 
 - Show herd FCR before and after the change, clarify the additional feed saving, and optionally check
   FCR against batch feed records. Show the annual cost of no improvement and explain zero avoided days.
