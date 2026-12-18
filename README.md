@@ -46,9 +46,10 @@ failed ones.
 ## Limits
 
 The evidence is two multi-herd programmes from Belgium, France, Germany and Sweden (2010 to 2015), partly with
-therapeutic zinc oxide, which is no longer permitted. The tool has not been tested on data from Polish herds, does
-not estimate the effect of single measures, and does not forecast a herd's result. The literature review was done by
-one reviewer. See `docs/METHODS.md`, section 8.
+therapeutic zinc oxide, which is no longer permitted. A [check in 12 Polish finishing groups](VALIDATION.md#polish-batch-check)
+covered sales, pig purchases and feed costs. Predictive accuracy for annual programme returns remains untested.
+The tool does not estimate the effect of single measures or forecast a herd's result. One reviewer assessed
+the literature. See `docs/METHODS.md`, section 8.
 
 ## Citation, licence, author
 

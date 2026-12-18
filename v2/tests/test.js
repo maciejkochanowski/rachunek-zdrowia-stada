@@ -75,6 +75,31 @@ const b = { n: 1000, wi: 30, wo: 120, adg: 850, fcr: 2.8, mort: 3, price: 4.8, f
 const a = { k: 0.5, fm: Model.maintenanceFeed(30, 120, 13) };
 const lad = E.ladder(S, b, a, { dVet: 3, costPerPig: 3, oneOff: 10000, years: 5 }, { dAdg: 5.9, dMort: 0.6, dFcr: 0 });
 assert.strictEqual(Math.round(lad[0].L), 1452, 'R0 equals v1.1 example');
+near(Model.run(b, a, { dAdg: 5.9, dMort: 0.6, dFcr: 0 }).B.fcr, 2.7844275872162023, 1e-12,
+  'zero additional reduction still reflects daily gain and mortality');
+// Published Polish batches. FCR includes all feed but only the gain of pigs sold.
+// Sońta et al. 2020, Tables 4-5, E3 (doi:10.5604/01.3001.0014.2017).
+const e3 = E.feedCheck(33.7, 126.6, 2.53, 10, 2322.2);
+near(e3.observed, 2322.2 / 929, 1e-12, 'E3 observed FCR');
+near(e3.expected, 2350.37, 1e-9, 'E3 feed implied by stated FCR');
+assert.strictEqual(e3.consistent, false);
+assert.strictEqual(E.feedCheck(33.7, 126.6, 2.50, 10, 2322.2).consistent, true);
+// Dróżdż et al. 2018, Table 5. 997 sold out of 1020 placed.
+assert.strictEqual(E.feedCheck(32.2, 120.2, 2.81, 997, 247000).consistent, true);
+assert.strictEqual(E.feedCheck(32.2, 120.2, 2.81, 1020, 247000).consistent, false);
+assert.strictEqual(E.feedCheck(33.7, 126.6, 2.53, 10, 2343.2).consistent, true);
+assert.strictEqual(E.feedCheck(33.7, 126.6, 2.53, 10, 2343.1).consistent, false);
+for (const args of [[30, 30, 2, 5, 1], [30, 120, 0, 5, 1], [30, 120, 2, 0, 1],
+                    [30, 120, 2, 1.5, 1], [30, 120, 2, 5, NaN], [30, 120, 2, 5, -1]]) {
+  assert.strictEqual(E.feedCheck(...args), null);
+}
+// No automatic production or medicine savings, even with refill and optimistic R0 inputs.
+const optimistic = { dAdg: 25, dMort: 1, dFcr: 0.1, dVet: 4, costPerPig: 3, oneOff: 10000, years: 5 };
+assert.strictEqual(E.noImprovement({ ...b, refill: true }, a, optimistic), -5000);
+assert.strictEqual(E.noImprovement(b, a, { dVet: 4 }), 0);
+assert.strictEqual(E.noImprovement({ ...b, n: 1176, emptyDays: 7, refill: true }, a, {}), 0);
+assert.deepStrictEqual(E.costPerAvoidedDay(3410, 0, 0, -5000, -5000, 5000),
+  { avoided_days: [0, 0], gross: null, net: null });
 // The annualised investment is already paid out of the total fixed-cost limit.
 const extra = E.thresholds(lad[3].L, lad[3].U);
 near(extra.minimax_regret_up_to, lad[3].minimax_regret_up_to - 2000, 1e-9, 'R3 remaining budget');

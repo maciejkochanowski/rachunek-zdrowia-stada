@@ -153,7 +153,7 @@ predictive distributions. Production and economic outcomes: NOT ESTIMABLE, as de
 ## Additional checks for 2.3.0.dev0
 
 The original validation outcomes above are retained. The following checks concern implementation and
-interpretation. External validation on Polish herds remains outstanding.
+interpretation. Prospective validation of annual programme returns in Polish herds remains outstanding.
 
 - Both implementations agree on 15 669 numeric values, with maximum absolute difference 2.3e-13.
   At R3, adding the remaining budget to the existing annual charge brings `L + U` to zero within 1e-6 PLN.
@@ -168,6 +168,21 @@ interpretation. External validation on Polish herds remains outstanding.
 - Browser checks in Polish and English covered the example herd, both stages, automatic transfer and
   incomplete or mixed records. In the example, enable refill and transfer the 3410 recorded days. For R4
   with 13–61 % reduction the gross cost spans 2.12–12.55 PLN/day. A lower limit of 0 % suppresses both ratios.
+
+## Polish batch check
+
+We compared sales less pig purchases and feed costs per pig placed for 12 finishing groups (2,128 pigs)
+from [Dróżdż et al. 2018, Table 5](https://bibliotekanauki.pl/articles/2922.pdf),
+[Sońta et al. 2020, Tables 2–4](https://rnz.iz.edu.pl/files/RNZ_2020_47_1_art10.pdf) and
+[Sońta et al. 2020, Tables 2–5](https://bibliotekanauki.pl/articles/2119704.pdf).
+Using each group's published FCR and feed prices weighted by quantities used, the mean absolute difference
+from the accounts was 0.58 PLN per pig placed (equal group weights). This retrospective check reuses
+observed inputs and cannot validate annual returns from a health programme.
+
+Total feed agreed with the stated FCR within the [rounding limits](docs/METHODS.md#1-partial-budget-unchanged-from-v11)
+in 11 of 12 groups. In the last study, group E3, 10 pigs gained 126.6 − 33.7 = 92.9 kg each on average.
+The reported 2,322.2 kg of feed implies FCR 2.500. FCR 2.53 implies 2,350.37 kg (at least 2,343.20 kg
+allowing for rounding). The calculator flags this discrepancy and retains the user's FCR.
 
 ## How to rerun
 

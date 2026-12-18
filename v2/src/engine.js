@@ -233,6 +233,24 @@ var Engine = (function () {
              lifetime_ti: sd > 0 ? sw / sd : NaN };
   }
 
+  /* Whole batch feed, including losses, divided by the gain of pigs sold.
+     Allow for both weights rounded to 0.1 kg and the stated FCR rounded to 0.01. */
+  function feedCheck(wi, wo, fcr, sold, kg) {
+    if (![wi, wo, fcr, kg].every(Number.isFinite) || !(wi > 0 && wo > wi && fcr > 0 && kg > 0) ||
+        !Number.isSafeInteger(sold) || sold < 1) return null;
+    var gain = wo - wi, expected = sold * gain * fcr, observed = kg / (sold * gain);
+    if (!Number.isFinite(expected) || !Number.isFinite(observed)) return null;
+    var lo = sold * Math.max(0, gain - 0.1) * Math.max(0, fcr - 0.005);
+    var hi = sold * (gain + 0.1) * (fcr + 0.005), eps = 1e-12 * kg;
+    return { observed: observed, expected: expected, consistent: kg >= lo - eps && kg <= hi + eps };
+  }
+
+  /* Keep the cost of the programme and its annualised investment only. */
+  function noImprovement(b, a, change) {
+    var cost = Model.run(b, a, { costPerPig: change.costPerPig, oneOff: change.oneOff, years: change.years }).B.cost;
+    return cost === 0 ? 0 : -cost;
+  }
+
   /* Programme level */
   function reductionInterval(S, includeSensitivity) {
     var v = [];
@@ -259,6 +277,7 @@ var Engine = (function () {
 
   return { val: val, componentBox: componentBox, rungBoxes: rungBoxes, corners: corners, bounds: bounds, decide: decide,
            ladder: ladder, thresholds: thresholds, annualCostBounds: annualCostBounds,
+           feedCheck: feedCheck, noImprovement: noImprovement,
            mulberry32: mulberry32, percentile: percentile, draws: draws, simulate: simulate,
            supportAt: supportAt, r4Breakdown: r4Breakdown,
            treatmentDays: treatmentDays, herdAmu: herdAmu, dddvet: dddvet, amegCategory: amegCategory, reductionInterval: reductionInterval, costPerAvoidedDay: costPerAvoidedDay };

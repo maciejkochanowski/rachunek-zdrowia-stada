@@ -166,7 +166,7 @@
     "outcomes": {
       "dAdg": "increase in ADG, g/day",
       "dMort": "reduction in finisher mortality, percentage points",
-      "dFcr": "reduction in FCR, kg feed per kg gain"
+      "dFcr": "additional feed reduction after the effects of daily gain and mortality, kg feed per kg gain"
     },
     "z_975": {
       "value": 1.959963984540054,
@@ -235,8 +235,8 @@
         ],
         "en": "Flemish programme, point estimate",
         "pl": "Program flamandzki, wartość punktowa",
-        "assumption_en": "the Flemish difference-in-differences estimate applies exactly to this herd; FCR unchanged",
-        "assumption_pl": "wynik flamandzki (różnica różnic) przenosi się dokładnie na to stado; zużycie paszy bez zmian"
+        "assumption_en": "the Flemish difference-in-differences estimate applies exactly to this herd. No additional FCR reduction is assumed.",
+        "assumption_pl": "wynik flamandzki (różnica różnic) dotyczy dokładnie tego stada. Zakładamy brak dodatkowego spadku FCR."
       },
       {
         "id": "R2",
