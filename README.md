@@ -7,8 +7,10 @@ Two versions are served from this repository:
 
 - **v1.1.1** at the root address, https://maciejkochanowski.github.io/rachunek-zdrowia-stada/ (Polish; sows,
   nursery and finishing; the model of v1.1 with corrected texts and sources).
-- **v2.0, research version** at https://maciejkochanowski.github.io/rachunek-zdrowia-stada/v2/ (Polish and English;
+- **v2.4, research version** at https://maciejkochanowski.github.io/rachunek-zdrowia-stada/v2/ (Polish and English;
   nursery and finishing). It uses the same partial budget and adds:
+  - optional final herd FCR, a break-even FCR for the change and net benefit per pig placed after the change,
+  - a separate comparison of two completed batches using total feed, revenue and costs,
   - a ladder of effect ranges derived from the two published multi-herd programmes with production outcomes
     (Flemish programme; MINAPIG), from a point estimate to bounds that use only the reported quartiles;
   - bounds on the annual net benefit, a minimax-regret decision and cost thresholds for each rung;
@@ -63,9 +65,11 @@ Institute (PIWet-PIB), Puławy, Poland.
 
 Kalkulator dla hodowców świń, lekarzy weterynarii i doradców. Liczy na danych jednego gospodarstwa, ile jest warta
 poprawa zdrowia stada i kiedy zwraca się wydatek na profilaktykę. Pod adresem głównym działa wersja 1.1.1 (lochy,
-odchów warchlaków, tucz). Wersja badawcza 2.0, po polsku i po angielsku, jest pod adresem `v2/`: dodaje zakresy
-efektu wyznaczone z opublikowanych badań, regułę decyzji przy niepewności, ryzyko cen, wskaźnik zużycia
-antybiotyków i koszt jednego dnia leczenia mniej.
+odchów warchlaków, tucz). [Wersja badawcza 2.4](https://maciejkochanowski.github.io/rachunek-zdrowia-stada/v2/)
+pozwala wpisać końcowy FCR, sprawdzić próg opłacalności zmiany i porównać dwie zakończone partie.
+Uwzględnia zakresy efektów z badań, ryzyko cen, zużycie antybiotyków i koszt jednego unikniętego dnia leczenia.
+Wpisanie końcowego FCR zastępuje dodatkową oszczędność paszy. [Wyniki walidacji](VALIDATION.md#version-240)
+obejmują rozliczenia historyczne. Trafność prognoz rocznego wyniku wymaga dalszych badań.
 
 ### Uruchomienie
 

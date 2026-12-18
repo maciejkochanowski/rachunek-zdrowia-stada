@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rachunek zdrowia stada 2.0</title>
+<title>Rachunek zdrowia stada 2.4</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;700&amp;family=IBM+Plex+Sans+Condensed:wght@500;600&amp;display=swap" rel="stylesheet">
@@ -80,6 +80,12 @@ textarea{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resi
 .feed-check{margin-top:12px}
 .feed-check summary{cursor:pointer;padding:8px 0;font-size:15px;font-weight:700}
 .feed-check .fields{margin-top:12px}
+.batches{width:100%;table-layout:fixed;margin:12px 0;border-spacing:3px 5px}
+.batches th{font-size:13px;text-align:right}
+.batches th:first-child{width:36%;text-align:left;font-weight:400;line-height:1.25;overflow-wrap:anywhere}
+.batches .txt{padding:6px;min-height:42px;text-align:right;font-variant-numeric:tabular-nums}
+.per-pig{font-size:15px;margin:6px 0 12px;font-weight:700}
+.inp:has(input:disabled){opacity:.55}
 
 .note{border-left:3px solid var(--ink);background:var(--surface);padding:12px 14px;margin:16px 0 4px;font-size:14.5px}
 .note p{margin:0 0 8px}.note p:last-child{margin:0}
@@ -96,9 +102,9 @@ textarea{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resi
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid var(--rule)}
 .row span{font-size:15px}
 .row strong{font:600 20px var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
-#res-prog .row{flex-wrap:wrap;row-gap:4px}
-#res-prog .row span{flex:1 1 11em}
-#res-prog .row strong{margin-left:auto;text-align:right;white-space:normal;overflow-wrap:anywhere}
+#res-prog .row,#res-batches .row,#res-herd .row{flex-wrap:wrap;row-gap:4px}
+#res-prog .row span,#res-batches .row span,#res-herd .row span{flex:1 1 11em}
+#res-prog .row strong,#res-batches .row strong,#res-herd .row strong{margin-left:auto;text-align:right;white-space:normal;overflow-wrap:anywhere}
 .kicker{font-size:13px;color:var(--muted);margin:0}
 .big{font:600 clamp(40px,11vw,58px)/1 var(--f-num);font-variant-numeric:tabular-nums;margin:4px 0 6px}
 .good{color:var(--good)}.bad{color:var(--bad)}

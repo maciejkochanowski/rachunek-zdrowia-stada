@@ -1,4 +1,4 @@
-/* Rachunek zdrowia stada 2.0: interface. Model (v1.1), Engine, SPEC and I18N are defined before this file. */
+/* Rachunek zdrowia stada 2.4: interface. Model (v1.1), Engine, SPEC and I18N are defined before this file. */
 (function () {
   'use strict';
   var V = Engine.val;
@@ -8,7 +8,8 @@
     ['fcr', 'f_fcr', 'u_kgkg'], ['mort', 'f_mort', 'u_pct'], ['PRICE', '', ''], ['feedPrice', 'f_feed', 'u_zlt'],
     ['weaner', 'f_weaner', 'u_zl'], ['vet', 'f_vet', 'u_zl'], ['dayCost', 'f_day', 'u_zl'], ['emptyDays', 'f_empty', 'u_days', 'numeric']
   ];
-  var FIELDS_EFFECT = [['dAdg', 'f_dadg', 'u_gd'], ['dMort', 'f_dmort', 'u_pp'], ['dFcr', 'f_dfcr', 'u_kgkg'], ['dVet', 'f_dvet', 'u_zl']];
+  var FIELDS_EFFECT = [['dAdg', 'f_dadg', 'u_gd'], ['dMort', 'f_dmort', 'u_pp'], ['finalFcr', 'f_final', 'u_kgkg'], ['dFcr', 'f_dfcr', 'u_kgkg'], ['dVet', 'f_dvet', 'u_zl']];
+  var BATCH_KEYS = ['placed', 'sold', 'wi', 'wo', 'kg', 'sales', 'stock', 'feed', 'other'];
   var FIELDS_COST = [['costPerPig', 'f_cpp', 'u_zl'], ['oneOff', 'f_one', 'u_zl'], ['years', 'f_years', 'u_years', 'numeric']];
   var CATS = ['suckling', 'weaned', 'fattening', 'sows'];
 
@@ -40,7 +41,7 @@
     if (!isFinite(x)) return '–';
     return new Intl.NumberFormat(T('locale'), { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
   }
-  function money(x) { return nf(x, 0) + ' ' + T('cur'); }
+  function money(x) { return nf(Math.abs(x) < 0.005 ? 0 : x, Math.abs(x) >= 0.005 && Math.abs(x) < 0.5 ? 2 : 0) + ' ' + T('cur'); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- inputs ---------- */
@@ -74,6 +75,39 @@
       esc(F('feed_expected', { kg: nf(c.expected, 2) })) + ' ' + esc(T(c.consistent ? 'feed_ok' : 'feed_warn')) + '</p>';
   }
 
+  function hasValue(v) { return v != null && String(v).trim() !== ''; }
+  function batchFields(h) {
+    var labels = T('batch_fields');
+    var rows = BATCH_KEYS.map(function (key, i) {
+      return '<tr><th scope="row">' + esc(labels[i]) + '</th>' + ['batchA', 'batchB'].map(function (side) {
+        var val = (h[side] || {})[key];
+        return '<td><input class="txt" id="f-' + side + '-' + key + '" data-scope="' + side + '" data-k="' + key +
+          '" aria-label="' + esc(T(side) + ' · ' + labels[i]) + '" inputmode="' + (i < 2 ? 'numeric' : 'decimal') +
+          '" value="' + esc(hasValue(val) ? val : '') + '"></td>';
+      }).join('') + '</tr>';
+    }).join('');
+    return '<details id="compare-batches" class="feed-check"' + (h.batchA || h.batchB ? ' open' : '') +
+      '><summary>' + esc(T('batch_title')) + '</summary><p class="hint">' + esc(T('batch_help')) + '</p>' +
+      '<table class="batches"><thead><tr><th></th><th scope="col">' + esc(T('batchA')) + '</th><th scope="col">' +
+      esc(T('batchB')) + '</th></tr></thead><tbody>' + rows + '</tbody></table><div id="res-batches" role="status"></div></details>';
+  }
+  function resBatches() {
+    var h = state.herd[state.stage], started = false;
+    var results = ['batchA', 'batchB'].map(function (side) {
+      var source = h[side] || {}, batch = {};
+      BATCH_KEYS.forEach(function (k) {
+        if (hasValue(source[k])) started = true;
+        batch[k] = k === 'other' && !hasValue(source[k]) ? 0 : P(source[k]);
+      });
+      return Engine.batchAccount(batch);
+    });
+    if (!started) return '';
+    var x = results[0], y = results[1];
+    if (!x || !y) return '<p class="note warn">' + esc(T('batch_invalid')) + '</p>';
+    return row(T('batch_fcr'), nf(x.fcr, 3) + ' → ' + nf(y.fcr, 3)) +
+      row(T('batch_margin'), nf(x.margin, 2) + ' → ' + nf(y.margin, 2)) +
+      row(T('batch_diff'), nf(y.margin - x.margin, 2) + ' ' + T('cur')) + '<p class="hint">' + esc(T('batch_note')) + '</p>';
+  }
   function herdObj() {
     var h = state.herd[state.stage], b = {};
     ['n', 'wi', 'wo', 'adg', 'fcr', 'mort', 'feedPrice', 'weaner', 'vet', 'dayCost', 'emptyDays'].forEach(function (k) { b[k] = P(h[k]); });
@@ -99,15 +133,18 @@
     return { b: b, a: bad.length ? null : { k: k, fm: Model.maintenanceFeed(b.wi, b.wo, mj) }, bad: bad, empty: empty };
   }
   function changeObj() {
-    var c = state.change[state.stage], y = P(c.years), bad = [];
+    var c = state.change[state.stage], y = P(c.years), bad = [], direct = hasValue(c.finalFcr);
     FIELDS_EFFECT.concat(FIELDS_COST).forEach(function (f) {
       var v = c[f[0]];
-      if (f[0] === 'years') {
+      if (f[0] === 'dFcr' && direct) return;
+      if (f[0] === 'finalFcr') {
+        if (direct && !(P(v) > 0)) bad.push(T('f_final'));
+      } else if (f[0] === 'years') {
         if (Z(c.oneOff) !== 0 && !(y > 0)) bad.push(T('f_years'));
       } else if (v != null && String(v).trim() && !isFinite(P(v))) bad.push(T(f[1]));
     });
     return { bad: bad, costs: { dVet: Z(c.dVet), costPerPig: Z(c.costPerPig), oneOff: Z(c.oneOff), years: y > 0 ? y : 1 },
-             theta: { dAdg: Z(c.dAdg), dMort: Z(c.dMort), dFcr: Z(c.dFcr) } };
+             theta: { dAdg: Z(c.dAdg), dMort: Z(c.dMort), dFcr: direct ? 0 : Z(c.dFcr), finalFcr: direct ? P(c.finalFcr) : null } };
   }
 
   /* ---------- computation ---------- */
@@ -119,26 +156,25 @@
     if (b.adg + ch.theta.dAdg <= 0) ch.bad.push(T('f_dadg'));
     if (b.mort - ch.theta.dMort >= 100) ch.bad.push(T('f_dmort'));
     if (ch.bad.length) { R = { error: F('bad_input', { f: ch.bad.join(', ') }) }; return; }
-    var run = Model.run(b, a, Object.assign({}, ch.costs, ch.theta));
+    var run = Engine.scenario(b, a, Object.assign({}, ch.costs, ch.theta));
     if (!(run.B.fcr > 0) || !isFinite(run.B.fcr)) { R = { error: T('fcr_invalid') }; return; }
-    var rows = Engine.ladder(SPEC, b, a, ch.costs, ch.theta);
-    if (state.stage !== 'fin') rows = rows.slice(0, 1);
+    var boxes = state.stage === 'fin' ? Engine.rungBoxes(SPEC).filter(function (r) { return Engine.validBox(b, r.box); }) : [];
+    var rows = Engine.ladder(SPEC, b, a, ch.costs, ch.theta, boxes);
     if (state.tab === 'prog') { R = { b: b, a: a, ch: ch, rows: rows }; return; }
-    var boxes = state.stage === 'fin' ? Engine.rungBoxes(SPEC) : [];
     var pr = SPEC.price_risk;
     var sim = Engine.simulate(b, a, ch.costs, ch.theta, boxes, V(pr.draws), V(pr.seed), pr.pairs);
     var width = null;
-    if (state.stage === 'fin') {
+    if (boxes.some(function (r) { return r.id === 'R3'; })) {
       var box = boxes.filter(function (r) { return r.id === 'R3'; })[0].box, mid = {}, w = {};
       ['dAdg', 'dMort', 'dFcr'].forEach(function (o) { mid[o] = (box[o][0] + box[o][1]) / 2; });
       ['dAdg', 'dMort', 'dFcr'].forEach(function (o) {
-        var lo = Object.assign({}, ch.costs, mid), hi = Object.assign({}, ch.costs, mid);
+        var lo = Object.assign({}, mid), hi = Object.assign({}, mid);
         lo[o] = box[o][0]; hi[o] = box[o][1];
-        w[o] = Math.abs(Model.run(b, a, hi).net - Model.run(b, a, lo).net);
+        w[o] = Math.abs(Engine.evidenceRun(b, a, ch.costs, hi).net - Engine.evidenceRun(b, a, ch.costs, lo).net);
       });
       width = w;
     }
-    R = { b: b, a: a, ch: ch, run: run, rows: rows, sim: sim, width: width, r4: state.stage === 'fin' ? Engine.r4Breakdown(SPEC, b, a, ch.costs) : null };
+    R = { b: b, a: a, ch: ch, run: run, rows: rows, sim: sim, width: width, r4: boxes.length === 4 ? Engine.r4Breakdown(SPEC, b, a, ch.costs) : null };
   }
 
   /* ---------- rendering ---------- */
@@ -167,7 +203,7 @@
     var c = state.change[state.stage], h = state.herd[state.stage];
     return '<div class="cols"><div class="col">' +
       '<h2>' + esc(T('h_herd')) + '</h2><div class="fields">' + stageSwitch() + herdFields() + '</div>' +
-      feedFields(h) +
+      feedFields(h) + batchFields(h) +
       '<label class="chk"><input type="checkbox" data-scope="herd" data-k="refill"' + (h.refill ? ' checked' : '') + '>' + esc(T('f_refill')) + '</label>' +
       '<h2>' + esc(T('h_assume')) + '</h2><div class="fields">' + field('assume', 'k', 'f_k', 'u_share', 'decimal', state.assume.k) + field('assume', 'mj', 'f_mj', 'u_mj', 'decimal', state.assume.mj) + '</div>' +
       '<p class="hint">' + esc(T('note_assume')) + '</p>' +
@@ -180,9 +216,19 @@
   function resHerd() {
     if (R.error) return '<p class="lead">' + esc(R.error) + '</p>';
     var r = R.run, s = R.sim.R0, pr = SPEC.price_risk;
+    var m = Engine.fcrMetrics(R.b, r);
+    var sign = function (x) { return Math.abs(x) < 0.005 ? 0 : Math.sign(x); };
+    var note = sign(m.flatNet) !== sign(r.net) ? 'sensitive' : sign(r.net) > 0 ? 'both_gain' : sign(r.net) < 0 ? 'both_loss' : 'both_zero';
+    if (Math.abs(r.A.fcr - r.B.fcr) < 1e-10) note = 'same_fcr';
     return '<p class="kicker">' + esc(T('r_net')) + '</p><p class="big ' + (r.net >= 0 ? 'good' : 'bad') + '">' + money(r.net) + '</p><p class="kicker">' + esc(T('r_per_year')) + '</p>' +
+      '<p class="per-pig">' + esc(F('per_pig', { value: nf(m.perPig, 2) + ' ' + T('cur') })) + '</p>' +
       row(T('r_margin_a'), money(r.A.parts.margin)) + row(T('r_margin_b'), money(r.B.parts.margin)) + row(T('r_pigs_b'), nf(r.B.pigs, 0)) + row(T('r_cost'), money(r.B.cost)) +
-      row(T('r_fcr'), nf(r.A.fcr, 3) + ' → ' + nf(r.B.fcr, 3)) + '<div id="res-zero"></div>' +
+      row(T('r_fcr'), nf(r.A.fcr, 3) + ' → ' + nf(r.B.fcr, 3)) +
+      row(T('fcr_limit'), m.limit > 0 ? nf(m.limit, 4) : '–') +
+      '<p class="hint">' + esc(m.limit > 0 ? F('limit_hint', { cost: money(m.perPoint) }) : T('limit_none')) + '</p>' +
+      '<div class="note' + (note === 'sensitive' ? ' warn' : '') + '" id="res-flat"><p><strong>' +
+      esc(F('flat_result', { fcr: nf(r.A.fcr, 3), net: money(m.flatNet) })) + '</strong></p><p>' + esc(T(note)) + '</p></div>' +
+      '<div id="res-zero"></div>' +
       '<h3>' + esc(F('r_price_risk', { y0: pr.years[0], y1: pr.years[1], n: nf(V(pr.draws), 0) })) + '</h3>' +
       row(T('r_p05'), money(s.p05)) + row(T('r_p50'), money(s.p50)) + row(T('r_p95'), money(s.p95)) + row(T('r_pneg'), nf(100 * s.p_negative, 1) + ' %');
   }
@@ -201,10 +247,14 @@
     var rungs = {}; SPEC.ladder.rungs.forEach(function (r) { rungs[r.id] = r; });
     var html = state.stage !== 'fin' ? '<p class="note">' + esc(T('ladder_nursery')) + '</p>' : '';
     html += '<div class="scroll"><table class="lad"><thead><tr><th>' + [T('th_rung'), T('th_assumption'), T('th_adg'), T('th_mort'), T('th_fcr'), T('th_nb'), T('th_decision'), T('th_dom'), T('th_mmr'), T('th_share')].map(esc).join('</th><th>') + '</th></tr></thead><tbody>';
-    var clamp = false;
+    var last = R.rows[R.rows.length - 1];
+    if (last.id === 'R4') {
+      var key = last.L > 0 ? 'range_gain' : last.U < 0 ? 'range_loss' : 'range_mixed';
+      html = '<p class="note"><strong>' + esc(T(key)) + '</strong> ' +
+        esc(F('range_span', { lo: money(last.L), hi: money(last.U) })) + '</p>' + html;
+    }
     R.rows.forEach(function (r) {
       var meta = rungs[r.id], sim = R.sim[r.id] || {};
-      clamp = clamp || r.clamp;
       var adopt = r.decision.indexOf('adopt') === 0, extra = Engine.thresholds(r.L, r.U);
       html += '<tr><td><strong>' + r.id + '</strong></td><td>' + esc(meta[state.lang]) + '<br><span class="small">' + esc(meta['assumption_' + state.lang]) + '</span></td>' +
         '<td class="num">' + ivl(r.box.dAdg, 1) + '</td><td class="num">' + ivl(r.box.dMort, 2) + '</td><td class="num">' + ivl(r.box.dFcr, 3) + '</td>' +
@@ -214,7 +264,7 @@
         '<td class="num">' + (r.id === 'R0' ? '–' : nf(100 * sim.share_adopt, 1) + ' %') + '</td></tr>';
     });
     html += '</tbody></table></div>';
-    if (clamp) html += '<p class="note warn">' + esc(T('clamp_warn')) + '</p>';
+    if (state.stage === 'fin' && last.id !== 'R4') html += '<p class="note warn">' + esc(T('clamp_warn')) + '</p>';
     html += '<p class="hint">' + esc(T('budget_note')) + '</p><p class="hint">' + esc(T('rule_text')) + '</p>';
     html += figure();
     if (R.r4) {
@@ -417,7 +467,8 @@
     var td = p.fromAmu ? (source && source.annual) : P(p.td), rlo = P(p.rlo) / 100, rhi = P(p.rhi) / 100;
     if (!(td > 0)) return '<p class="lead">' + esc(T('prog_missing')) + '</p>';
     if (!(rlo <= rhi && rhi <= 1)) return '<p class="note warn">' + esc(T('prog_range')) + '</p>';
-    var rr = R.rows.filter(function (x) { return x.id === p.rung; })[0] || R.rows[0];
+    var rr = R.rows.filter(function (x) { return x.id === p.rung; })[0];
+    if (!rr) return '<p class="note warn">' + esc(T('clamp_warn')) + '</p>';
     var cost = Engine.annualCostBounds(R.b, R.a, R.ch.costs, rr.box);
     var o = Engine.costPerAvoidedDay(td, rlo, rhi, rr.L, rr.U, cost);
     var rg = function (x, d, u) { return nf(x[0], d) + ' ' + T('to') + ' ' + nf(x[1], d) + (u ? '\u00a0' + T('cur') : ''); };
@@ -442,10 +493,12 @@
     renderResults();
   }
   function renderResults() {
+    var extra = document.getElementById('f-change-dFcr');
+    if (extra) extra.disabled = hasValue(state.change[state.stage].finalFcr);
     if (state.tab !== 'amu' && state.tab !== 'about') compute();
     var set = function (id, f) { var el = document.getElementById(id); if (el) el.innerHTML = f(); };
     set('res-herd', resHerd); set('res-ladder', resLadder); set('res-amu', resAmu); set('res-prog', resProg);
-    set('res-fcr', resFeedCheck); set('res-zero', resZero);
+    set('res-fcr', resFeedCheck); set('res-zero', resZero); set('res-batches', resBatches);
   }
   var timer = null;
   function schedule() { clearTimeout(timer); timer = setTimeout(function () { store(); renderResults(); }, 250); }
@@ -455,6 +508,11 @@
     var el = e.target, sc = el.getAttribute('data-scope'), k = el.getAttribute('data-k');
     if (!sc) return;
     if (sc === 'herd') state.herd[state.stage][k] = el.type === 'checkbox' ? el.checked : el.value;
+    else if (sc === 'batchA' || sc === 'batchB') {
+      var h = state.herd[state.stage];
+      if (!h[sc]) h[sc] = {};
+      h[sc][k] = el.value;
+    }
     else if (sc === 'assume') state.assume[k] = el.value;
     else if (sc === 'change') state.change[state.stage][k] = el.value;
     else if (sc === 'cat') { var c = el.getAttribute('data-c'); state.amu.cats[c] = state.amu.cats[c] || {}; state.amu.cats[c][k] = el.value; }

@@ -40,6 +40,26 @@ def test_quartile_bounds_are_sharp():
     assert (lo, hi) == (15.0, 40.0)
 
 
+@pytest.mark.parametrize("refill", [True, False])
+def test_target_fcr_and_break_even(refill):
+    b = dict(vectors.EX_B, refill=refill)
+    a = vectors.assumptions(b)
+    ch = dict(dVet=3, costPerPig=3, oneOff=10000, years=5)
+    th = dict(dAdg=5.9, dMort=0.6, finalFcr=2.8, dFcr=0.3)
+    r = ladder.scenario(b, a, dict(ch, **th))
+    assert r["B"]["parts"]["feed"] == pytest.approx(0.976 * 90 * 2.8 * 1.15)
+    assert ladder.ladder(b, a, ch, th)[0]["L"] == pytest.approx(r["net"])
+    m = ladder.fcr_metrics(b, r)
+    assert m["perPig"] * r["B"]["pigs"] == pytest.approx(r["net"])
+    assert m["flatNet"] == pytest.approx(r["net"])
+    assert ladder.scenario(b, a, {**ch, **th, "finalFcr": m["limit"]})["net"] == pytest.approx(0, abs=1e-7)
+    if not refill:
+        assert r["net"] == pytest.approx(-121.4095132)
+        assert m["limit"] == pytest.approx(2.798798116)
+    with pytest.raises(ValueError):
+        ladder.scenario(b, a, {"finalFcr": 0})
+
+
 def test_decisions():
     assert ladder.decide(0, 1)["decision"] == "adopt_dominant"
     assert ladder.decide(-1, 0)["decision"] == "reject_dominated"

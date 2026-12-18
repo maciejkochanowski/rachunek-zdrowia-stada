@@ -140,8 +140,13 @@ def test_bounds_contain_interior_points(ha, c, u):
     b, a = ha
     for rid, box in ladder.rung_boxes().items():
         bd = ladder.bounds(b, a, c, box)
-        if bd["clamp"]:
-            continue  # feed clamp active: corner rule not claimed
         th = {o: box[o][0] + ui * (box[o][1] - box[o][0]) for o, ui in zip(ladder.OUTCOMES, u)}
-        v = model.run(b, a, dict(c, **th))["net"]
+        v = ladder.net(b, a, c, th)
         assert bd["L"] - tol(bd["L"]) <= v <= bd["U"] + tol(bd["U"]), rid
+        # Independent check at an interior point using the herd FCR definition.
+        r = model.run(b, a, dict(c, dAdg=th["dAdg"], dMort=th["dMort"]))
+        B = r["B"]
+        feed = (1 - B["mort"] / 100) * (b["wo"] - b["wi"]) * (b["fcr"] - th["dFcr"]) * b["feedPrice"] / 1000
+        independent = r["net"] + B["pigs"] * (B["parts"]["feed"] - feed)
+        # As in the shared vectors, allow 1e-6 PLN for different arithmetic order.
+        assert math.isclose(v, independent, rel_tol=1e-9, abs_tol=1e-6), rid

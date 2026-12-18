@@ -121,7 +121,15 @@ def build():
             ch.pop(key)
         th = dict(dAdg=_r(rng.uniform(0, 20), 2), dMort=_r(rng.uniform(0, 2), 2), dFcr=_r(rng.uniform(0, 0.1), 3))
         lads.append({"b": b, "a": assumptions(b), "ch": ch, "theta": th, "out": ladder.ladder(b, assumptions(b), ch, th, s)})
+    direct = dict(dAdg=5.9, dMort=0.6, dFcr=0.1, finalFcr=2.8)
+    costs = lads[0]["ch"]
+    a = assumptions(EX_B)
+    lads.append(dict(b=EX_B, a=a, ch=costs, theta=direct, out=ladder.ladder(EX_B, a, costs, direct, s)))
     v["ladder"] = lads
+    v["fcr_metrics"] = []
+    for case in lads:
+        r = ladder.scenario(case["b"], case["a"], {**case["ch"], **case["theta"]})
+        v["fcr_metrics"].append(ladder.fcr_metrics(case["b"], r))
 
     v["mulberry32"] = [{"seed": seed, "out": [g() for g in [prices.mulberry32(seed)] for _ in range(25)]}
                        for seed in (0, 1, 20261204, 2 ** 31 - 1, 123456789)]

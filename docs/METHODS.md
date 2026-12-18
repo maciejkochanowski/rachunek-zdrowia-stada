@@ -1,6 +1,6 @@
 # Methods
 
-Development specification 2.3.0.dev0 (`spec/model-spec.json`). Both implementations read the same specification:
+Specification 2.4.0 (`spec/model-spec.json`). Both implementations read the same specification:
 the JavaScript app (`src/model.js` for the v1.1 partial budget, `v2/src/engine.js` for the new layers) and the
 Python reference (`python/rzs`). Every number in the specification has a provenance key into
 `evidence/extraction.csv` or a status (assumption, convention, definition).
@@ -25,14 +25,34 @@ After the change: `ADG_B = ADG + dAdg`, `mort_B = max(0, mort - dMort)`, `D_B = 
 pigs per year is `n_B = n (D_A + E_d) / (D_B + E_d)` (E_d empty days), otherwise `n_B = n`. Annual cost of the
 change `C = n_B costPerPig + oneOff / years`. Net benefit `NB = n_B margin_B - C - n margin_A`.
 
-The displayed final herd FCR is `(s_B + k m_B) F_B / (s_B G)`. At `dFcr = 0`, changes in daily gain
-and mortality can still change this ratio. Enter only the additional feed saving per kg gain. When both
-batches have measured FCRs, calculate each baseline separately to avoid counting the same saving twice.
+The displayed final herd FCR is `(s_B + k m_B) F_B / (s_B G)`. For estimated R0, `dFcr = 0` still allows
+daily gain and mortality to change this ratio. The input is an additional feed saving per kg gain.
+
+### Final FCR and break-even in v2.4
+
+When the user supplies a positive final FCR `t`, it replaces the additional saving. The v2 adapter solves
+the preceding equation for the residual saving required by the v1.1 budget. It sets
+`F_B = G t s_B / (s_B + k m_B)`. Feed charged per placement is therefore `G t s_B`, including feed
+used by pigs that died. Changes in daily gain still affect days, time costs and refill. This calculation
+holds weights and prices fixed between scenarios. The displayed R0 reduction is always `FCR_A − FCR_B`.
+
+At the entered prices, let `Q = n_B s_B G pf / 1000`. The net benefit at any alternative final FCR `t'`
+is `NB(t) − Q (t' − t)`. Hence the zero is `t + NB(t) / Q`. A nonpositive zero leaves no profitable
+positive FCR. The result at unchanged FCR uses `t' = FCR_A` with the other changes retained.
+The comparison only covers these two scenarios. The displayed net benefit per placement is `NB / n_B`
+including the annual investment charge, even with refill. Values below 1e-6 PLN in absolute value
+are treated as zero to suppress floating-point noise. Decisions use unrounded results.
 
 The optional batch check divides total feed (including feed eaten by pigs that died) by `sold × G`.
 Use the count sold or transferred in that batch, independently of annual placements. To check for rounding,
 vary each weight by ±0.05 kg and FCR by ±0.005, then compare total feed with the range of `sold × G × FCR`.
 The check never replaces the entered FCR.
+
+The separate before/after comparison uses batch totals. Each completed batch has its own weights,
+sales or transfers, feed use and animal counts. Margin per placement equals
+`(sale or transfer value − cost of pigs placed − feed cost − other costs) / placed`.
+Blank other costs are zero. The difference is after minus before, with no annualisation or assumed
+programme effect. Changing weights, prices or other conditions can also explain the difference.
 
 The no-improvement comparison sets `dAdg`, `dMort`, `dFcr` and `dVet` to zero. Annual net benefit is
 `−(n costPerPig + oneOff / years)`. With unchanged antimicrobial use, zero days are avoided and the cost
@@ -46,12 +66,14 @@ NRC (2012) itself was not opened. The lung-lesion coefficient (37 g/day per 10 %
 
 The effect of a herd programme on three outcomes is described by a box
 `theta = (dAdg, dMort, dFcr)`: increase in ADG (g/day), reduction in finisher mortality (percentage points),
-additional feed reduction per kg gain (kg/kg). R0 is the user's independent scenario. The evidence ranges R1 to R4 are nested by construction.
+total reduction in herd FCR (kg/kg). For R1–R4, `t = FCR_A − dFcr`. Applying observed changes as additional
+savings would count part of the influence of gain and mortality twice. R0 remains an independent scenario.
+R1 to R4 are nested by construction. The summary describes their range at entered prices only.
 
 | Rung | Adds | dAdg | dMort | dFcr | Identifying assumption |
 |---|---|---|---|---|---|
-| R0 | user point | entered | entered | entered | the user knows the effect |
-| R1 | Flemish DID point (Rojo-Gimeno et al. 2016, Table 7) | 5.9 | 1.1 | 0 | the DID estimate transfers exactly. FCR was unreported, so we assume no additional feed saving. |
+| R0 | user point | entered | entered | implied or specified | the user supplies the scenario |
+| R1 | Flemish DID point (Rojo-Gimeno et al. 2016, Table 7) | 5.9 | 1.1 | 0 | the DID estimate transfers exactly. FCR was unreported, so we assume unchanged total herd FCR. |
 | R2 | MINAPIG change in medians (Collineau 2016 thesis) | 5.1 to 5.9 | 0.9 to 1.1 | 0 | effect between the two programmes |
 | R3 | Flemish 95 % CI (est ± 1.96 SE); rounding of MINAPIG medians to 0.1 | −0.76 to 12.56 | 0.12 to 2.08 | −0.1 to 0.1 | sampling error of the controlled study and reporting precision |
 | R4 | sharp bounds on the MINAPIG mean change from quartiles | −177.95 to 172.2 | −2.325 to 2.825 | −0.475 to 0.475 | only the marginal quartiles before and after, and the plausible range |
@@ -84,19 +106,17 @@ unresolved unit (extraction rows RG16_FI_DID, RG16_LS_DID). Those stages show on
 `NB(theta)` is evaluated at the corners of the box and `L = min`, `U = max` over the corners. This is exact
 because NB is monotone in each coordinate when the others are fixed:
 
-1. dFcr: `F_B` decreases in dFcr and NB decreases in `F_B`; `n_B` does not depend on dFcr. The `max(0, .)`
-   clamp keeps monotonicity.
-2. dMort: `margin_B` is affine in `m_B` (feed and days do not depend on mortality) and `n_B` does not depend on
-   it, so NB is affine in dMort; the clamp at zero mortality keeps it monotone. The direction is set by the value
-   of a saved pig, `wo price - (1 - k)(F_B pf/1000 + D_B dc)`, which can be negative.
-3. dAdg: `margin_B = alpha - beta D_B` with `beta = (s_B + k m_B)(fm pf/1000 + dc) >= 0` (while `F_B > 0`). Without
+1. NB increases linearly in the total FCR reduction with slope `Q`.
+2. With other coordinates fixed, the margin is affine in survival. An additional survivor contributes
+   `wo price − G t pf/1000 − (1 − k) D_B dc`, which can be negative. Capping survival at one preserves monotonicity.
+3. For daily gain, `margin_B = alpha - beta D_B` with `beta = (s_B + k m_B) dc >= 0`. Without
    refill NB is increasing in dAdg. With refill `NB + C_one = n (D_A + E_d)(alpha - costPerPig - beta D_B)/(D_B + E_d)`,
    a ratio of affine functions of `D_B`, which is monotone; NB is non-decreasing in dAdg exactly when
    `alpha - costPerPig + beta E_d >= 0`.
 
-A function monotone in each coordinate attains its extremes over a box at corners. The case not covered is the
-feed clamp `F_B = 0` becoming active inside the box; the implementation reports it (`clamp`), and the app shows
-a warning.
+A function monotone in each coordinate attains its extremes over a box at corners. The app withholds
+ranges that include nonpositive daily gain or FCR, or mortality of at least 100%. The assumptions
+allow all combinations within a box. A combination of marginal summaries need not represent an observed herd.
 
 ## 4. Decision rule
 
@@ -143,7 +163,7 @@ treating the v1.1 plausibility ranges as known, the tool reports how the R4 deci
 support is widened from the hull of the reported quartiles by `c` times the larger interquartile range (before or
 after), clipped at physical limits (ADG and FCR above 0, mortality 0 to 100 %). It reports the decision at `c = 0`,
 the smallest `c` on a 0.01 grid up to 10 at which the decision changes, and the decisions at the Tukey fences
-`c = 1.5` and `c = 3`. For the example herd the R4 decision changes at `c = 0.22`, so R4 by itself supports neither
+`c = 1.5` and `c = 3`. For the v2.4 example herd the R4 decision changes at `c = 0.02`, so R4 by itself supports neither
 adoption nor rejection.
 
 ## 6. Antimicrobial use

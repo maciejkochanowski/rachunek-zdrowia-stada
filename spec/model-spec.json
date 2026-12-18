@@ -1,5 +1,5 @@
 {
-  "spec_version": "2.3.0.dev0",
+  "spec_version": "2.4.0",
   "title": "Rachunek zdrowia stada: model specification",
   "date": "2026-12-18",
   "currency": "PLN",
@@ -166,7 +166,7 @@
     "outcomes": {
       "dAdg": "increase in ADG, g/day",
       "dMort": "reduction in finisher mortality, percentage points",
-      "dFcr": "additional feed reduction after the effects of daily gain and mortality, kg feed per kg gain"
+      "dFcr": "total reduction in herd FCR, kg feed per kg gain. R0 reports the implied change. For input only, R0 accepts either finalFcr or the legacy additional saving dFcr, with finalFcr taking precedence."
     },
     "z_975": {
       "value": 1.959963984540054,
@@ -197,7 +197,7 @@
         "values": {
           "dFcr": 0
         },
-        "status": "assumption: FCR was not reported for the Flemish programme"
+        "status": "assumption: unchanged total herd FCR, unreported in the Flemish programme"
       },
       "minapig_median_diff": {
         "type": "median_diff",
@@ -235,8 +235,8 @@
         ],
         "en": "Flemish programme, point estimate",
         "pl": "Program flamandzki, wartość punktowa",
-        "assumption_en": "the Flemish difference-in-differences estimate applies exactly to this herd. No additional FCR reduction is assumed.",
-        "assumption_pl": "wynik flamandzki (różnica różnic) dotyczy dokładnie tego stada. Zakładamy brak dodatkowego spadku FCR."
+        "assumption_en": "The Flemish difference-in-differences estimate applies to this herd. The study did not report FCR, so we assume it stays constant.",
+        "assumption_pl": "Wynik flamandzki (różnica różnic) dotyczy tego stada. W badaniu nie podano FCR, więc zakładamy stały FCR."
       },
       {
         "id": "R2",
@@ -266,8 +266,8 @@
         ],
         "en": "Only what the MINAPIG quartiles allow",
         "pl": "Tylko to, na co pozwalają kwartyle MINAPIG",
-        "assumption_en": "mean change bounded by the before and after quartiles and the plausible range; no other assumption",
-        "assumption_pl": "zmiana średniej ograniczona kwartylami przed i po oraz zakresem wiarygodnych wartości; bez innych założeń"
+        "assumption_en": "The before and after quartiles and assumed ranges bound mean changes. We apply them to this herd.",
+        "assumption_pl": "Kwartyle przed i po oraz przyjęte zakresy wyznaczają granice zmian średnich. Przenosimy je na to stado."
       }
     ],
     "nesting": "each rung is the hull of the previous rung and its added components, so R1 is contained in R2, R2 in R3, R3 in R4",

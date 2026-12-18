@@ -35,6 +35,7 @@ const boxes = E.rungBoxes(S);
 const boxObj = {}; boxes.forEach(r => { boxObj[r.id] = r.box; });
 cmp(V.rung_boxes, boxObj, 'rung_boxes', errs);
 V.ladder.forEach((c, i) => cmp(c.out, E.ladder(S, c.b, c.a, c.ch, c.theta), 'ladder' + i, errs));
+V.ladder.forEach((c, i) => cmp(V.fcr_metrics[i], E.fcrMetrics(c.b, E.scenario(c.b, c.a, { ...c.ch, ...c.theta })), 'fcr' + i, errs));
 V.mulberry32.forEach((c, i) => { const g = E.mulberry32(c.seed); cmp(c.out, c.out.map(() => g()), 'mulberry' + i, errs); });
 V.draws.forEach((c, i) => cmp(c.out, E.draws(c.n, c.seed, S.price_risk.pairs), 'draws' + i, errs));
 V.r4_breakdown.forEach((c, i) => cmp(c.out, E.r4Breakdown(S, c.b, c.a, c.ch), 'r4b' + i, errs));
@@ -75,6 +76,43 @@ const b = { n: 1000, wi: 30, wo: 120, adg: 850, fcr: 2.8, mort: 3, price: 4.8, f
 const a = { k: 0.5, fm: Model.maintenanceFeed(30, 120, 13) };
 const lad = E.ladder(S, b, a, { dVet: 3, costPerPig: 3, oneOff: 10000, years: 5 }, { dAdg: 5.9, dMort: 0.6, dFcr: 0 });
 assert.strictEqual(Math.round(lad[0].L), 1452, 'R0 equals v1.1 example');
+// R1–R4 express the whole herd FCR reduction. Only estimated R0 has a residual lever.
+near(lad[1].L, 1204.43801571, 1e-6, 'unreported Flemish FCR held constant');
+near(lad[2].L, 635.16147819, 1e-6, 'MINAPIG median FCR unchanged');
+const scenarioCosts = { dVet: 3, costPerPig: 3, oneOff: 10000, years: 5 };
+const theta = { dAdg: 5.9, dMort: 0.6, dFcr: 0 };
+const direct = { ...theta, finalFcr: 2.8, dFcr: 0.4 };
+const fixed = E.scenario(b, a, { ...scenarioCosts, ...direct });
+near(fixed.B.fcr, 2.8, 1e-12, 'target replaces residual');
+near(fixed.B.parts.feed, 0.976 * 90 * 2.8 * 1.15, 1e-9, 'whole herd FCR applied once');
+near(fixed.net, -121.4095132, 1e-6, 'unchanged FCR can reverse the result');
+const metrics = E.fcrMetrics(b, fixed);
+near(metrics.limit, 2.798798116, 1e-9, 'break-even herd FCR');
+near(metrics.perPig, -0.1214095132, 1e-9, 'net per pig placed after change');
+near(metrics.flatNet, fixed.net, 1e-8, 'fixed FCR comparator');
+near(E.ladder(S, b, a, scenarioCosts, direct)[0].L, fixed.net, 1e-8, 'R0 net in decision and programme');
+near(lad[0].box.dFcr[0], 2.8 - 2.7844275872162023, 1e-12, 'R0 shows total change');
+near(E.simulate(b, a, scenarioCosts, direct, [], 2, 21, [[1, 1]]).R0.mean, fixed.net, 1e-8, 'prices use final FCR');
+assert.throws(() => E.scenario(b, a, { finalFcr: 0 }), RangeError);
+for (const c of V.ladder) {
+  assert.strictEqual(E.scenario(c.b, c.a, { finalFcr: c.b.fcr }).net, 0, 'no phantom profit at unchanged FCR');
+}
+assert.strictEqual(E.validBox({ ...b, fcr: 0.4 }, R.R4), false);
+assert.throws(() => E.bounds({ ...b, fcr: 0.4 }, a, {}, R.R4), RangeError);
+for (const refill of [false, true]) {
+  const herd = { ...b, refill };
+  const r = E.scenario(herd, a, { ...scenarioCosts, ...theta });
+  const m = E.fcrMetrics(herd, r);
+  near(m.perPig * r.B.pigs, r.net, 1e-8, 'throughput after change');
+  near(E.scenario(herd, a, { ...scenarioCosts, ...theta, finalFcr: m.limit }).net, 0, 1e-7, 'root');
+}
+const batch = { placed: 1008, sold: 992, wi: 31.5, wo: 120.7, kg: 255000, sales: 610645.44, stock: 302400, feed: 241350, other: 0 };
+near(E.batchAccount(batch).margin, 66.3645238095, 1e-8, 'PL18 margin per placed pig');
+near(E.batchAccount(batch).fcr, 255000 / (992 * 89.2), 1e-10, 'PL18 FCR per sold gain');
+near(E.batchAccount({ ...batch, other: 1008 }).margin, E.batchAccount(batch).margin - 1, 1e-9, 'other costs once');
+for (const bad of [{ sold: 1009 }, { sold: 0 }, { placed: 1.2 }, { kg: 0 }, { sales: NaN }, { other: -1 }, { wo: 30 }]) {
+  assert.strictEqual(E.batchAccount({ ...batch, ...bad }), null);
+}
 near(Model.run(b, a, { dAdg: 5.9, dMort: 0.6, dFcr: 0 }).B.fcr, 2.7844275872162023, 1e-12,
   'zero additional reduction still reflects daily gain and mortality');
 // Published Polish batches. FCR includes all feed but only the gain of pigs sold.

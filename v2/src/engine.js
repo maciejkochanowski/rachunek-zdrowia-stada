@@ -68,16 +68,53 @@ var Engine = (function () {
     }); }); });
     return res;
   }
-  function withTheta(change, th) { var c = Object.assign({}, change); c.dAdg = th.dAdg; c.dMort = th.dMort; c.dFcr = th.dFcr; return c; }
+  // Use the shared absolute PLN tolerance before deciding the sign of a net benefit.
+  function cleanNet(x) { return Math.abs(x) < 1e-6 ? 0 : x; }
+  // Invert the v1.1 feed equation for a measured or assumed whole-herd FCR.
+  // Only an estimated R0 uses the user's additional feed saving.
+  function scenario(b, a, ch) {
+    var r = Model.run(b, a, ch);
+    if (ch.finalFcr != null) {
+      if (!Number.isFinite(ch.finalFcr) || ch.finalFcr <= 0) throw new RangeError('finalFcr must be positive');
+      var m = r.B.mort / 100, s = 1 - m;
+      var beforeSaving = (r.A.feed - (r.A.days - r.B.days) * a.fm) / (b.wo - b.wi);
+      var residual = beforeSaving - ch.finalFcr * s / (s + a.k * m);
+      r = Model.run(b, a, Object.assign({}, ch, { dFcr: residual }));
+    }
+    r.net = cleanNet(r.net);
+    return r;
+  }
+  function fcrMetrics(b, r) {
+    var exposure = r.B.pigs * (1 - r.B.mort / 100) * (b.wo - b.wi) * b.feedPrice / 1000;
+    return { limit: r.B.fcr + r.net / exposure, perPig: r.net / r.B.pigs,
+             flatNet: cleanNet(r.net + exposure * (r.B.fcr - b.fcr)), perPoint: exposure / 100 };
+  }
+  function batchAccount(x) {
+    if (!Number.isSafeInteger(x.placed) || !Number.isSafeInteger(x.sold) || x.placed < x.sold || x.sold < 1 ||
+        ![x.wi, x.wo, x.kg, x.sales, x.stock, x.feed, x.other].every(Number.isFinite) ||
+        x.wi <= 0 || x.wo <= x.wi || x.kg <= 0 || Math.min(x.sales, x.stock, x.feed, x.other) < 0) return null;
+    var fcr = x.kg / (x.sold * (x.wo - x.wi)), margin = (x.sales - x.stock - x.feed - x.other) / x.placed;
+    return Number.isFinite(fcr) && Number.isFinite(margin) ? { fcr: fcr, margin: margin } : null;
+  }
+  function evidenceRun(b, a, change, th) {
+    return scenario(b, a, Object.assign({}, change, th, { finalFcr: b.fcr - th.dFcr }));
+  }
+  function validBox(b, box) {
+    return b.adg + box.dAdg[0] > 0 && b.mort - box.dMort[0] < 100 && b.fcr > box.dFcr[1];
+  }
+  function limits(change, L, U) {
+    var y = change.years, lump = num(change.oneOff) / (y > 0 ? y : 1);
+    return { L: L, U: U, G_L: L + lump, G_U: U + lump, clamp: false };
+  }
   function bounds(b, a, change, box) {
-    var y = change.years, lump = num(change.oneOff) / (y > 0 ? y : 1), L = Infinity, U = -Infinity, clamp = false;
+    if (!validBox(b, box)) throw new RangeError('invalid herd or effect range');
+    var L = Infinity, U = -Infinity;
     corners(box).forEach(function (th) {
-      var r = Model.run(b, a, withTheta(change, th));
+      var r = evidenceRun(b, a, change, th);
       if (r.net < L) L = r.net;
       if (r.net > U) U = r.net;
-      if (r.B.feed <= 0 || b.adg + th.dAdg <= 0) clamp = true;
     });
-    return { L: L, U: U, G_L: L + lump, G_U: U + lump, clamp: clamp };
+    return limits(change, L, U);
   }
   function decide(L, U) {
     var d;
@@ -92,12 +129,17 @@ var Engine = (function () {
   function thresholds(lo, hi) {
     return { dominant_up_to: lo, minimax_regret_up_to: (lo + hi) / 2 };
   }
-  function ladder(S, b, a, change, userTheta) {
+  function ladder(S, b, a, change, userTheta, boxes) {
     var rows = [];
-    if (userTheta) rows.push({ id: 'R0', box: { dAdg: [userTheta.dAdg, userTheta.dAdg], dMort: [userTheta.dMort, userTheta.dMort], dFcr: [userTheta.dFcr, userTheta.dFcr] } });
-    rows = rows.concat(rungBoxes(S));
+    if (userTheta) {
+      var user = scenario(b, a, Object.assign({}, change, userTheta)), d = b.fcr - user.B.fcr;
+      var adg = num(userTheta.dAdg), mort = num(userTheta.dMort);
+      rows.push({ id: 'R0', box: { dAdg: [adg, adg], dMort: [mort, mort], dFcr: [d, d] } });
+    }
+    rows = rows.concat(boxes || rungBoxes(S));
     return rows.map(function (r) {
-      var bd = bounds(b, a, change, r.box), dc = decide(bd.L, bd.U);
+      var bd = r.id === 'R0' ? limits(change, user.net, user.net) : bounds(b, a, change, r.box);
+      var dc = decide(bd.L, bd.U);
       return Object.assign({ id: r.id, box: r.box }, bd, dc, thresholds(bd.G_L, bd.G_U));
     });
   }
@@ -127,11 +169,20 @@ var Engine = (function () {
   function simulate(b, a, change, userTheta, boxes, n, seed, pairs) {
     var nb0 = [], per = {};
     boxes.forEach(function (r) { per[r.id] = { L: [], U: [], adopt: 0, dominant: 0, dominated: 0 }; });
+    // Repeated draws of the same historical year have identical budgets.
+    var cache = new Map();
     draws(n, seed, pairs).forEach(function (d) {
       var bb = Object.assign({}, b, { price: b.price * d[0], feedPrice: b.feedPrice * d[1] });
-      if (userTheta) nb0.push(Model.run(bb, a, withTheta(change, userTheta)).net);
+      if (!cache.has(d)) {
+        var values = {};
+        if (userTheta) values.R0 = scenario(bb, a, Object.assign({}, change, userTheta)).net;
+        boxes.forEach(function (r) { values[r.id] = bounds(bb, a, change, r.box); });
+        cache.set(d, values);
+      }
+      var year = cache.get(d);
+      if (userTheta) nb0.push(year.R0);
       boxes.forEach(function (r) {
-        var bd = bounds(bb, a, change, r.box), dc = decide(bd.L, bd.U).decision, st = per[r.id];
+        var bd = year[r.id], dc = decide(bd.L, bd.U).decision, st = per[r.id];
         st.L.push(bd.L); st.U.push(bd.U);
         if (dc.indexOf('adopt') === 0) st.adopt++;
         if (dc === 'adopt_dominant') st.dominant++;
@@ -165,13 +216,13 @@ var Engine = (function () {
     return out;
   }
   function r4BoxWithSupport(S, support) {
-    var S2 = JSON.parse(JSON.stringify(S));
-    S2.ladder.support = Object.assign({}, S2.ladder.support, support);
+    var S2 = Object.assign({}, S, { ladder: Object.assign({}, S.ladder, { support: Object.assign({}, S.ladder.support, support) }) });
     var rows = rungBoxes(S2);
     return rows[rows.length - 1].box;
   }
   function r4Breakdown(S, b, a, change) {
     var g = val(S.ladder.support_breakdown.c_grid), steps = Math.round((g[1] - g[0]) / g[2]);
+    if (!validBox(b, r4BoxWithSupport(S, supportAt(S, g[1])))) return null;
     var at = function (c) { var box = r4BoxWithSupport(S, supportAt(S, c)), bd = bounds(b, a, change, box); return { c: c, L: bd.L, U: bd.U, decision: decide(bd.L, bd.U).decision, support: supportAt(S, c) }; };
     var base = at(g[0]), flip = null;
     for (var i = 1; i <= steps; i++) {
@@ -277,7 +328,8 @@ var Engine = (function () {
 
   return { val: val, componentBox: componentBox, rungBoxes: rungBoxes, corners: corners, bounds: bounds, decide: decide,
            ladder: ladder, thresholds: thresholds, annualCostBounds: annualCostBounds,
-           feedCheck: feedCheck, noImprovement: noImprovement,
+           feedCheck: feedCheck, noImprovement: noImprovement, batchAccount: batchAccount,
+           scenario: scenario, fcrMetrics: fcrMetrics, evidenceRun: evidenceRun, validBox: validBox,
            mulberry32: mulberry32, percentile: percentile, draws: draws, simulate: simulate,
            supportAt: supportAt, r4Breakdown: r4Breakdown,
            treatmentDays: treatmentDays, herdAmu: herdAmu, dddvet: dddvet, amegCategory: amegCategory, reductionInterval: reductionInterval, costPerAvoidedDay: costPerAvoidedDay };
